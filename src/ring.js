@@ -216,5 +216,5 @@ export function buildRing(scene) {
     for (const d of drummers) d.stick.rotation.x = -0.4 + Math.max(0, Math.sin(beat * Math.PI * 2 + d.i)) * 0.9
   }
 
-  return { update, cheer: (n = 1) => (roar = Math.min(1, roar + n)), RING, cones: [crowd, heads] }
+  return { update, cheer: (n = 1) => (roar = Math.min(1, roar + n)), RING, cones: [crowd, heads, ...drummers.map((d) => d.g)] }
 }

@@ -152,6 +152,13 @@ function aim(bone, child, dir, w = 1) {
   turnWorld(bone, q)
 }
 const at = (o) => o.getWorldPosition(V())
+/** an arm (or leg) reaching for `target`, the elbow (or knee) bent toward `pole`; world space, matrices current */
+export function reachLimb(upper, lower, end, target, pole, w = 1) {
+  const sh = at(upper)
+  const elbow = bend(sh, target, sh.distanceTo(at(lower)), at(lower).distanceTo(at(end)), pole.clone().normalize())
+  aim(upper, lower, elbow.sub(sh), w)
+  aim(lower, end, target.clone().sub(at(lower)), w)
+}
 
 // ---------- the fighter ----------
 

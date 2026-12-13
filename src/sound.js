@@ -168,14 +168,18 @@ function talk(at, up, g) {
   burst({ at, len: 0.03, type: 'highpass', from: 2500, to: 1500, gain: 0.08 * g, out: drumBus })
 }
 
+const downbeats = [] // when each scheduled beat sounds, in audio time
+let beatLen = 0.5
 export function drums() {
   if (!audio || !playing) return
   const a = audio
   const spb = 60 / (118 + heat * 22) / 4 // sixteenth notes
+  beatLen = spb * 4
   if (nextBeat < a.currentTime) nextBeat = a.currentTime + 0.05
   while (nextBeat < a.currentTime + 0.2) {
     const at = nextBeat - a.currentTime
     const i = step % 16
+    if (i % 4 === 0) downbeats.push(nextBeat)
     if (LOW[i]) low(at, 1)
     if (TALK[i]) talk(at, (step >> 2) % 3 === 1, 0.8 + heat * 0.4)
     if (BUSY[i] && heat > 0.45) talk(at, i % 2 === 0, 0.6)
@@ -183,7 +187,11 @@ export function drums() {
     step++
   }
 }
+/** how far through the current beat we are, 0 as a beat sounds: the drummers' hands follow it */
 export function beatPhase() {
-  if (!audio) return (performance.now() / 1000) * 2 % 1
-  return (step % 4) / 4
+  if (!audio || !playing) return ((performance.now() / 1000) * 2) % 1
+  const now = audio.currentTime
+  while (downbeats.length > 1 && downbeats[1] <= now) downbeats.shift()
+  if (!downbeats.length || downbeats[0] > now) return 0
+  return Math.min(0.999, (now - downbeats[0]) / beatLen)
 }

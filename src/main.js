@@ -463,7 +463,7 @@ function frame(now) {
   sound.setHeat(1 - Math.min(bout.you.footing, bout.them.footing))
   beat = sound.beatPhase()
   ring.update(t, dt, beat)
-  crowd?.update(t, dt)
+  crowd?.update(t, dt, beat)
   const p = bout.them.punch
   if (glint) glint.emissiveIntensity = p && p.stage === 'wind' ? Math.min(1, p.t / p.wind) * 0.9 : Math.max(0, glint.emissiveIntensity - dt * 4)
 
