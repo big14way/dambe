@@ -1,0 +1,72 @@
+# Dambe
+
+Dambe is a first-person browser boxing game in the Hausa style: you read where the other man draws back his cord-bound fist, put your open hand there to turn the punch aside, and strike back where his guard is not.
+
+It is an entry in OpenGame Game Jam #1, in the Fighting track. It is not on OpenGame yet; until it is, [run it locally](#run-it).
+
+## How it plays
+
+Dambe is the boxing of the Hausa butchers' guilds of northern Nigeria. Each fighter keeps one hand open, to fend and to measure, and binds the other in cord to strike. This game puts you behind your own two hands.
+
+| Control | What it does |
+| --- | --- |
+| Mouse | Moves your open hand. It guards where it is, and your fist goes where it points. |
+| Click | Strike: high is the head, low is the body, far to the side is a hook. |
+| Hold, then let go | A heavy strike: 1.7 times the damage, more breath. |
+| W / S or the arrow keys | Step in and out. A punch only lands inside reach. |
+| M | Sound on or off. |
+
+- **Read his fist.** Every punch starts with a wind-up you can see: fist back by his ear for the head, out wide for a hook, low by his hip for the body. The fist catches the light as he draws back.
+- **Turn it aside.** If your open hand is where the punch is going, you turn it aside and he is open for a moment. A strike in that moment is a counter, worth 1.6 times as much.
+- **Footing and breath.** Every punch that lands takes footing. At zero he goes down and the round is yours. Punching costs breath, and with too little breath your strike does not come. Rounds last 75 seconds; on time, the one with more footing left takes it. First to two rounds wins the bout.
+- **Six men.** Sani is steady and slow to draw back. Bala goes for the body. Audu throws often and guards little. Tanko draws back and does not always throw. Garba waits behind his hand, then answers. Danjuma is the champion of the ground. Each guards and reads your hand in his own measure; the later men also feint, throw combinations and punish a dropped guard.
+- **The ground.** Drummers play a talking drum and a barrel drum, with their hands on the beat you hear, and the crowd idles, talks and dances when a blow lands.
+- On OpenGame the game posts bouts won to a leaderboard and marks nine achievements; it pauses and goes quiet when the page asks.
+
+## What is done and not done
+
+| What | Where it ran | Check |
+| --- | --- | --- |
+| Fight rules, the six styles and the achievement rules | Node | `npm test`, 14 tests in `test/` |
+| How hard each man is | Node | A local script plays 60 bouts against each man at three reaction times. A "new" player (0.42 s to react) beats Sani 100%, Bala 97%, Audu 47%, Tanko 27%, Garba 10%, Danjuma 0%; a "good" one (0.26 s) beats Danjuma 80%. The script is a local check and is not in this repository. |
+| The whole game: bodies, falls, crowd, drummers, sound, hints, achievements | Production build (`npm run build`, then `vite preview`) in a desktop browser at 1625×902 | Plays with no console errors; about 59 frames a second measured at that size |
+| OpenGame packaging | Local | `opengame check . --build`: no blockers |
+
+Not done: it has not been deployed or published on OpenGame, so the leaderboard, achievements, pause and mute have only run against the SDK's local fallback. It is desktop only, with no touch controls. The fighter's wrapper is a rigid shape, so a thigh can show through it in deep crouches. There is no two-player mode.
+
+## How it meets the jam rules
+
+| Rule (OpenGame Game Jam #1) | Here |
+| --- | --- |
+| Static files, browser-native, no download, no login | `npm run build` writes `dist/`: one HTML file, scripts, the Draco decoder, models and a licence notice. No account, no server. |
+| Draws its first frame without its server | Everything loads from the game's own folder; it calls no other site. |
+| Desktop, fully playable with mouse and keyboard | Mouse to guard and strike, keys to step and mute. |
+| Free, no crypto, no ads or tracking | None of these are in the game. |
+| "Reusable assets, libraries, tools and general-purpose frameworks are permitted, but pre-existing game-specific gameplay, levels and substantial completed game systems are not." | The crowd's bodies, two skin textures and the borrowed moves (falls, idle, talking, dancing) are assets the author made or collected for an earlier game, listed in `public/models/CREDITS.txt`. One general utility came with them: `src/retarget.js`, which fits a move made for one skeleton onto another. The fighters and the player's arms were generated for this game by `tools/make-fighters.py`. The fight rules, the opponents, the posing, the ring, the crowd's behaviour and the sound were written for the jam, starting with the first commit on 14 December 2026. |
+| Every asset yours or licensed | MakeHuman (CC0), Quaternius' Universal Animation Library (CC0) and Mixamo moves (Mixamo's terms for games), each listed in `public/models/CREDITS.txt`. Sound is made in code. Libraries: three.js (MIT), the Draco decoder (Apache 2.0) and the OpenGame SDK (Apache 2.0); notices ship in `licenses.txt`. |
+| AI tools declared | Entered with Claude named as the model used; see the last line of this file. |
+
+## Run it
+
+```sh
+npm install
+npm run dev     # then open the address it prints and click "Step into the ring"
+npm test        # the fight rules
+npm run build   # the static files OpenGame serves, in dist/
+```
+
+Making the fighters again needs Blender 5.2 with the MPFB 2 add-on:
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender -b --python tools/make-fighters.py -- public/models/fighters
+```
+
+## How it is made
+
+- `src/fight.js`: the rules and the opponents' minds, with no drawing in it, so it can be tested and played by a script.
+- `src/body.js`: a fighter is a MakeHuman body on a Mixamo skeleton, posed bone by bone every frame from what the rules say he is doing (guard, wind-up, punch, flinch), with two-bone reaching for the arms and legs. Falls and getting up are Mixamo moves blended in on top.
+- `src/crowd.js`: the crowd and the drummers; clothes are dyed in the shader, and moves are fitted to each body with `src/retarget.js`.
+- `src/ring.js`, `src/sound.js`: the ground, the light, and sound synthesised with Web Audio, including the drums.
+- `src/platform.js`, `src/feats.js`: the link to the OpenGame page and the achievements.
+
+Built with [Three.js](https://threejs.org) and [Vite](https://vite.dev). Code written with Claude (Anthropic).
