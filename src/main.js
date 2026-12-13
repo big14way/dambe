@@ -184,8 +184,23 @@ function say(text, secs = 1.4) {
   $('msg').classList.add('show')
 }
 
+// a few words for someone who has never fought: shown in the first bouts only
+let hints = 0
+function hint(text) {
+  if (save.beaten.length > 0 || hints > 5) return
+  hints++
+  $('hint').textContent = text
+  $('hint').classList.add('show')
+  clearTimeout(hint.timer)
+  hint.timer = setTimeout(() => $('hint').classList.remove('show'), 3600)
+}
+
 function react(e) {
   const w = them.want
+  if (e.kind === 'fight' && e.round === 1) hint('Watch his bound fist. Put your open hand where it will land.')
+  if (e.kind === 'parry' && e.who === 'you') hint('Turned aside. He is open: click now to strike back.')
+  if (e.kind === 'hit' && e.who === 'them' && !e.counter) hint(e.target === 'body' ? 'Fist low by his hip means the body. Drop your hand.' : e.target === 'hook' ? 'Fist out wide means a hook. Move your hand to the left.' : 'Fist back by his ear means the head. Keep your hand up.')
+  if (e.kind === 'parry' && e.who === 'them') hint('He guarded that. Point your hand where his guard is not.')
   if (e.kind === 'throw') sound.whoosh(e.heavy)
   if (e.kind === 'hit') sound.hit(e.target, e.counter || e.heavy)
   if (e.kind === 'parry') sound.parry()
@@ -289,10 +304,17 @@ function poseThem(dt) {
   const p = s.punch
   if (!p) w.spear.set(-0.17, 1.52, 0.02)
   else if (p.stage === 'wind') {
+    // three different draws, so a watching fighter can tell them apart:
+    // straight back by the ear for the head, wide out to the side for the hook, down by the hip for the body
     const k = Math.min(1, p.t / p.wind)
-    w.spear.copy(p.target === 'body' ? V(-0.27, 1.2, -0.12) : V(-0.27, 1.66, -0.2)).lerp(V(-0.17, 1.52, 0.02), 1 - k)
-    w.twist = 0.18 + 0.32 * k
-    w.crouch += p.target === 'body' ? 0.1 * k : 0
+    const e = 1 - (1 - k) * (1 - k)
+    const back = { head: V(-0.2, 1.74, -0.3), hook: V(-0.58, 1.52, -0.06), body: V(-0.26, 1.04, -0.14) }[p.target]
+    w.spear.copy(V(-0.17, 1.52, 0.02)).lerp(back, e)
+    w.twist = 0.18 + (p.target === 'hook' ? 0.2 : 0.38) * e
+    if (p.target === 'body') {
+      w.crouch = 0.06 + 0.14 * e
+      w.lean = 0.06 + 0.12 * e
+    } else if (p.target === 'head') w.lean = 0.06 - 0.08 * e
   } else if (p.stage === 'go') {
     const at = camera.localToWorld(zonePoint(ZONES[p.target], 0.12))
     const k = Math.min(1, p.t / p.go)
@@ -404,4 +426,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame)
 
-if (import.meta.env.DEV) Object.assign(window, { bout: () => bout, them, camera, scene })
+if (import.meta.env.DEV) Object.assign(window, { bout: () => bout, fighter: () => them, camera, scene })
