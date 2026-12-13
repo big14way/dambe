@@ -6,7 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { buildRing } from './ring.js'
 import { buildCrowd } from './crowd.js'
-import { loadFighters, makeFighter, cordMaterial } from './body.js'
+import { loadFighters, makeFighter, makeArms, cordMaterial } from './body.js'
 import * as sound from './sound.js'
 import { newBout, update as tick, moveHand, press, release, step, aimOf, ZONES, STYLES, LADDER } from './fight.js'
 
@@ -116,6 +116,7 @@ function meet(i) {
   them.fist.material = glint
 }
 let crowd = null
+let arms = null
 function cheer(n) {
   ring.cheer(n)
   crowd?.cheer(n)
@@ -125,6 +126,9 @@ loadFighters().then((a) => {
   meet(index)
   $('go').disabled = false
   crowd = buildCrowd(scene, ring.RING, ring.cones) // after the fighter: he matters more
+  // the player's own arms; the plain hands stay on as the points they reach for
+  arms = makeArms(A, camera)
+  if (arms) openHand.visible = fist.visible = false
 })
 
 // ---------- the player's own hands, seen from behind the eyes ----------
@@ -390,7 +394,7 @@ function poseThem(dt) {
 
 function poseHands(dt) {
   const b = bout
-  const hp = zonePoint(b.you.hand, 0.62)
+  const hp = zonePoint(b.you.hand, 0.5)
   handKick = Math.max(0, handKick - dt * 5)
   openHand.position.copy(hp).add(V(0, -0.03, handKick * -0.1))
   openHand.rotation.set(0.1, 0.25 - b.you.hand.x * 0.2, 0.15)
@@ -458,7 +462,7 @@ function frame(now) {
     them.update(dt, t)
   }
   poseHands(dt)
-
+  arms?.update(openHand.position, fist.position)
   sound.drums()
   sound.setHeat(1 - Math.min(bout.you.footing, bout.them.footing))
   beat = sound.beatPhase()
@@ -485,4 +489,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame)
 
-if (import.meta.env.DEV) Object.assign(window, { bout: () => bout, fighter: () => them, camera, scene, renderer })
+if (import.meta.env.DEV) Object.assign(window, { bout: () => bout, fighter: () => them, crowd: () => crowd, camera, scene, renderer })

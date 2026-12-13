@@ -12,3 +12,4 @@ crowd/*.glb      The people round the ring: MakeHuman bodies in MakeHuman's CC0 
 anim/base-1.glb  Idle, from Soldier.glb in the three.js examples (a Mixamo character and moves); skeleton and moves only.
 anim/moves-2.glb Talking with the hands and jumping, from Quaternius' Universal Animation Library (CC0, quaternius.com).
 anim/dance-1.glb Dances from Mixamo (mixamo.com, Adobe), used under Mixamo's terms for use in games.
+fighters/arms.glb The player's own forearms and hands, made the same way as the fighters (tools/make-fighters.py arms).

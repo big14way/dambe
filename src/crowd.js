@@ -232,5 +232,5 @@ export function buildCrowd(scene, RING, cones) {
     }
   }
 
-  return { update, cheer: (n = 1) => (roar = Math.min(1, roar + n)), count: () => people.length }
+  return { update, cheer: (n = 1) => (roar = Math.min(1, roar + n)), count: () => people.length, people }
 }

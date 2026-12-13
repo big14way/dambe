@@ -110,10 +110,12 @@ export function loadFighters() {
     skin('young'),
     skin('middleage'),
     loader.loadAsync('models/anim/hurt-1.glb').catch(() => null),
-  ]).then(([models, young, middleage, hurt]) => ({
+    loader.loadAsync('models/fighters/arms.glb').catch(() => null),
+  ]).then(([models, young, middleage, hurt, arms]) => ({
     models: Object.fromEntries(BODIES.map((n, i) => [n, models[i].scene])),
     skins: { young, middleage },
     hurt,
+    arms: arms?.scene ?? null,
     fitted: new Map(),
   }))
   return loading
@@ -236,7 +238,7 @@ export function makeFighter(look, A) {
   const fistAt = wristR.clone().lerp(knuckle, 0.75)
   const fist = new THREE.Mesh(new THREE.SphereGeometry(0.058, 20, 14), cord)
   fist.scale.set(1, 1.15, 0.95)
-  lay(fist, fistAt.clone().add(V(0, -0.01, 0)), fistAt.clone().add(V(0, 0.01, 0)), B.RightHand)
+  lay(fist, fistAt.clone().lerp(wristR, 0.02), fistAt.clone().lerp(knuckle, 0.02), B.RightHand) // seams along the arm
   // charms in leather on a cord round the striking arm
   const shR = at(B.RightArm)
   const armMid = shR.clone().lerp(elbowR, 0.42)
@@ -440,4 +442,89 @@ export function makeFighter(look, A) {
   }
 
   return { group, want, cur, joints: J, update, time: () => t0, size, materials: { skin, cord, cloth }, fist, bones: B, clipState: () => [clip, clipT, clipW] }
+}
+
+// ---------- the player's own arms, seen from behind the eyes ----------
+
+/** forearms and hands parented to the camera; each frame they reach for where the open hand and the fist should be
+ *  (camera space). The open hand turns its palm to the other man; the right hand closes inside a wrapped fist. */
+export function makeArms(A, camera) {
+  if (!A.arms) return null
+  const model = skeletonClone(A.arms)
+  const holder = new THREE.Group()
+  holder.add(model)
+  holder.rotation.y = Math.PI // the body faces +z; the camera looks along -z
+  camera.add(holder)
+  model.scale.setScalar(0.82) // made at full size (about 1.8 m); a little smaller reads better this close
+  const skin = new THREE.MeshPhysicalMaterial({ map: A.skins.young, roughness: 0.5, clearcoat: 0.25, clearcoatRoughness: 0.45, sheen: 0.3, sheenColor: new THREE.Color('#ff9a70') })
+  model.traverse((o) => {
+    if (o.isMesh) {
+      o.material = skin
+      o.frustumCulled = false
+      o.castShadow = false
+    }
+  })
+  const B = {}
+  model.traverse((o) => o.isBone && (B[o.name.replace(/^mixamorig:?/, '')] = o))
+  // shoulders a little below and behind the eyes
+  holder.updateMatrixWorld(true)
+  const shY = (at(B.LeftArm).y + at(B.RightArm).y) / 2 - camera.getWorldPosition(V()).y
+  holder.position.set(0, -shY - 0.25, -0.08) // a view model: the shoulders sit forward of the eyes, where no one sees them
+  holder.updateMatrixWorld(true)
+
+  // the striking arm bound in cord, the hand wrapped into a ball
+  const cord = cordMaterial()
+  const attachTo = (mesh, from, to, parent) => {
+    const d = to.clone().sub(from)
+    mesh.position.copy(from).addScaledVector(d, 0.5)
+    mesh.quaternion.setFromUnitVectors(UP, d.clone().normalize())
+    camera.parent.add(mesh)
+    mesh.updateMatrixWorld(true)
+    parent.attach(mesh)
+  }
+  const el = at(B.RightForeArm)
+  const wr = at(B.RightHand)
+  attachTo(new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.046, el.distanceTo(wr) * 1.02, 18, 1, true), cord), el.clone().lerp(wr, 0.05), wr.clone().lerp(el, -0.04), B.RightForeArm)
+  const kn = at(B.RightHandMiddle1)
+  const fist = new THREE.Mesh(new THREE.SphereGeometry(0.056, 22, 16), cord)
+  fist.scale.set(1.05, 1.2, 0.9)
+  const fc = wr.clone().lerp(kn, 0.8)
+  attachTo(fist, fc.clone().lerp(wr, 0.02), fc.clone().lerp(kn, 0.02), B.RightHand) // the wrapping's seams run along the arm
+
+  const fingers = (side) => ['Index', 'Middle', 'Ring', 'Pinky'].map((f) => [1, 2, 3].map((k) => B[side + 'Hand' + f + k]).filter(Boolean))
+  // inside the wrapping the fingers are folded small, so none shows through
+  for (const f of ['Index1', 'Middle1', 'Ring1', 'Pinky1', 'Thumb1']) B['RightHand' + f]?.scale.setScalar(0.55)
+  const rest = []
+  model.traverse((o) => o.isBone && rest.push([o, o.quaternion.clone()]))
+  const camDir = (x, y, z) => V(x, y, z).transformDirection(camera.matrixWorld)
+
+  /** lead, fist: where the open hand's palm and the fist's centre should be, in camera space */
+  function update(lead, fistAt) {
+    for (const [b, q] of rest) b.quaternion.copy(q)
+    camera.updateMatrixWorld(true)
+    holder.updateMatrixWorld(true)
+    // the open hand: the wrist sits below the palm; elbow down and out to the left
+    const wristL = camera.localToWorld(lead.clone().add(V(0.01, -0.075, 0.02)))
+    reachLimb(B.LeftArm, B.LeftForeArm, B.LeftHand, wristL, camDir(-0.8, -1, 0.2))
+    // fingers up and a little forward, palm turned to the other man
+    aim(B.LeftHand, B.LeftHandMiddle1, camDir(0.08, 1, -0.35))
+    const f = at(B.LeftHandMiddle1).sub(at(B.LeftHand)).normalize()
+    const across = at(B.LeftHandIndex1).sub(at(B.LeftHandPinky1)).normalize()
+    const palm = f.clone().cross(across).normalize()
+    const want = camDir(0, 0, -1)
+    want.addScaledVector(f, -want.dot(f)).normalize()
+    palm.addScaledVector(f, -palm.dot(f)).normalize()
+    turnWorld(B.LeftHand, Q().setFromUnitVectors(palm, want))
+    // the fist: the forearm runs back from it, down and to the right
+    const center = camera.localToWorld(fistAt.clone())
+    const back = camDir(0.25, -0.45, 0.85)
+    const wristR = center.clone().addScaledVector(back, 0.06)
+    reachLimb(B.RightArm, B.RightForeArm, B.RightHand, wristR, camDir(1, -1, 0.3))
+    aim(B.RightHand, B.RightHandMiddle1, center.clone().sub(at(B.RightHand)))
+    // close the right hand inside its wrapping
+    const acrossR = at(B.RightHandIndex1).sub(at(B.RightHandPinky1)).normalize()
+    for (const chain of fingers('Right')) for (const b of chain) turnWorld(b, Q().setFromAxisAngle(acrossR, 1.2))
+  }
+
+  return { group: holder, update, skin, fist }
 }

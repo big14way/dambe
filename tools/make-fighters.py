@@ -30,7 +30,10 @@ MEN = {
     'tanko':   dict(age=0.44, muscle=0.62, weight=0.38, height=0.74, proportions=0.8),
     'garba':   dict(age=0.56, muscle=0.82, weight=0.76, height=0.64, proportions=0.6),
     'danjuma': dict(age=0.48, muscle=0.96, weight=0.56, height=0.7, proportions=0.9),
+    # the player's own arms, seen from behind the eyes: everything else is cut away
+    'arms':    dict(age=0.46, muscle=0.72, weight=0.48, height=0.55, proportions=0.7),
 }
+ARM_BONES = ('Arm', 'ForeArm', 'Hand')
 only = argv[1:] or list(MEN)
 
 def eye_centres(human):
@@ -67,6 +70,23 @@ for name in only:
     bm = ObjectService.find_object_of_type_amongst_nearest_relatives(root, "Basemesh")
     ExportService.bake_modifiers_remove_helpers(bm, bake_masks=True, bake_subdiv=False)
     rig = root if root.type == 'ARMATURE' else bm.parent
+    if name == 'arms':
+        # keep only what the arms and hands carry
+        import bmesh
+        keep_groups = {g.index for g in bm.vertex_groups if any(g.name.endswith(side + b) or (side + 'Hand') in g.name for side in ('Left', 'Right') for b in ARM_BONES)}
+        me = bm.data
+        bmx = bmesh.new()
+        bmx.from_mesh(me)
+        dl = bmx.verts.layers.deform.active
+        drop = []
+        for v in bmx.verts:
+            w = v[dl]
+            arm = sum(x for gi, x in w.items() if gi in keep_groups)
+            if arm < 0.5: drop.append(v)
+        bmesh.ops.delete(bmx, geom=drop, context='VERTS')
+        bmx.to_mesh(me)
+        bmx.free()
+        eyes = {}
     head_bone = next(b.name for b in rig.data.bones if b.name.endswith('Head'))
     # the eyeballs' places, carried by the head bone
     for side, (c, r) in eyes.items():
