@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { newBout, update, moveHand, press, release, aimOf, covers, ZONES, REACH, STYLES } from '../src/fight.js'
+import { newBout, update, moveHand, press, release, aimOf, covers, ZONES, REACH, STYLES, LADDER } from '../src/fight.js'
+const awaitLadder = { LADDER }
 
 const idle = { ...STYLES.steady, rest: 1e9, guardSkill: 0, counter: 0 }
 function started(style = idle) {
@@ -126,4 +127,18 @@ test('the steady opponent throws, guards and wins rounds against a player who do
   const ev = run(b, 120)
   assert.ok(ev.filter((e) => e.kind === 'throw' && e.who === 'them').length > 10)
   assert.equal(b.winner, 'them')
+})
+
+test('every man on the ladder fights, and the champion beats a player who stands still faster than the first man does', () => {
+  const { LADDER } = awaitLadder
+  for (const m of LADDER) assert.ok(STYLES[m.style], m.name)
+  const timeToWin = (style) => {
+    const b = newBout(STYLES[style], 5)
+    moveHand(b, 0.8, -0.9)
+    let t = 0
+    while (b.phase !== 'over' && t < 600) { update(b, 1 / 60); t += 1 / 60 }
+    assert.equal(b.winner, 'them', style)
+    return t
+  }
+  assert.ok(timeToWin('champion') < timeToWin('steady'))
 })

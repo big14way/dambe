@@ -139,7 +139,6 @@ export function makeFighter(look = {}) {
   const knot = ball(0.045, cloth, 1.3, 0.8, 0.8)
   const charm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.03), leather)
   group.add(charm)
-  const eyes = [ball(0.012, new THREE.MeshBasicMaterial({ color: '#efe6d8' })), ball(0.012, new THREE.MeshBasicMaterial({ color: '#efe6d8' }))]
 
   // pose: what the picture follows, eased toward `want` each frame
   const want = {
@@ -209,9 +208,6 @@ export function makeFighter(look = {}) {
     head.rotation.set(-cur.snap.z * 2 - lean * 0.3, tw * 0.6, cur.snap.x * 2)
     scalp.position.copy(headC).add(V(0, 0.035, -0.01))
     scalp.rotation.copy(head.rotation)
-    const face = V(0, 0.015, 0.09).applyEuler(head.rotation)
-    eyes[0].position.copy(headC).add(face).add(V(0.035, 0, 0).applyEuler(head.rotation))
-    eyes[1].position.copy(headC).add(face).add(V(-0.035, 0, 0).applyEuler(head.rotation))
 
     layPart(upperL, shL, eL)
     layPart(foreL, eL, hL)
@@ -248,5 +244,5 @@ export function makeFighter(look = {}) {
     J.hips = hips
   }
 
-  return { group, want, cur, joints: J, update, time: () => t0, materials: { skin, cord: cordMat, cloth } }
+  return { group, want, cur, joints: J, update, time: () => t0, materials: { skin, cord: cordMat, cloth }, fist: fistR }
 }

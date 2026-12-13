@@ -1,7 +1,8 @@
 import * as THREE from 'three'
 import { buildRing } from './ring.js'
 import { makeFighter } from './body.js'
-import { newBout, update as tick, moveHand, press, release, step, aimOf, ZONES, STYLES } from './fight.js'
+import * as sound from './sound.js'
+import { newBout, update as tick, moveHand, press, release, step, aimOf, ZONES, STYLES, LADDER } from './fight.js'
 
 const $ = (id) => document.getElementById(id)
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -38,10 +39,39 @@ function fit() {
 window.addEventListener('resize', fit)
 fit()
 
+// ---------- what the player has done, kept in the browser ----------
+
+const KEY = 'dambe-1'
+const save = { reached: 0, beaten: [], muted: false, champion: false }
+try {
+  Object.assign(save, JSON.parse(localStorage.getItem(KEY)) || {})
+} catch {}
+function keep() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(save))
+  } catch {}
+}
+sound.setMuted(!!save.muted)
+
 // ---------- the other fighter ----------
 
-const them = makeFighter({ skin: '#5b3a25', cloth: ['#ece3cf', '#1f3a7a', '#a8322a'] })
-scene.add(them.group)
+let index = Math.min(save.reached, LADDER.length - 1)
+let them = null
+let glint = null
+function meet(i) {
+  index = i
+  const m = LADDER[i]
+  if (them) scene.remove(them.group)
+  them = makeFighter({ skin: m.skin, cloth: m.cloth })
+  scene.add(them.group)
+  // his bound fist catches the light as he draws it back: the warning a watching fighter reads
+  glint = them.fist.material.clone()
+  glint.emissive = new THREE.Color('#ffb060')
+  glint.emissiveIntensity = 0
+  them.fist.material = glint
+  $('their-name').textContent = `${m.name}, ${m.note}`
+}
+meet(index)
 
 // ---------- the player's own hands, seen from behind the eyes ----------
 
@@ -49,38 +79,47 @@ const skinMat = new THREE.MeshStandardMaterial({ color: '#6a4430', roughness: 0.
 const cordMat = them.materials.cord
 const openHand = new THREE.Group()
 {
-  const palm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.095, 0.026), skinMat)
+  // palm a little cupped, fingers together and up, thumb out: the open hand that fends
+  const palm = new THREE.Mesh(new THREE.SphereGeometry(0.05, 20, 14), skinMat)
+  palm.scale.set(0.82, 1, 0.32)
   openHand.add(palm)
-  for (let i = 0; i < 4; i++) {
-    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0095, 0.06 - Math.abs(i - 1.5) * 0.008, 4, 8), skinMat)
-    f.position.set(-0.03 + i * 0.02, 0.085, 0)
-    f.rotation.z = (i - 1.5) * -0.06
+  const lengths = [0.05, 0.058, 0.055, 0.044]
+  lengths.forEach((len, i) => {
+    const f = new THREE.Mesh(new THREE.CapsuleGeometry(0.0085, len, 4, 10), skinMat)
+    f.position.set(-0.026 + i * 0.0175, 0.05 + len / 2, 0.004)
+    f.rotation.z = (i - 1.5) * -0.05
+    f.rotation.x = -0.12
     openHand.add(f)
-  }
-  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.011, 0.045, 4, 8), skinMat)
-  thumb.position.set(0.055, 0.0, 0.005)
-  thumb.rotation.z = -0.9
+  })
+  const thumb = new THREE.Mesh(new THREE.CapsuleGeometry(0.0105, 0.04, 4, 10), skinMat)
+  thumb.position.set(0.045, 0.006, 0.01)
+  thumb.rotation.z = -0.85
   openHand.add(thumb)
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.048, 0.5, 14), skinMat)
-  arm.position.set(-0.03, -0.12, 0.22)
-  arm.rotation.x = 1.15
-  openHand.add(arm)
+  // the forearm runs down from the wrist and out of the bottom of the picture
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.036, 0.55, 16), skinMat)
+  const along = new THREE.Vector3(-0.18, -0.9, 0.4).normalize()
+  wrist.position.copy(along).multiplyScalar(0.3)
+  wrist.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), along)
+  openHand.add(wrist)
 }
 const fist = new THREE.Group()
 {
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.06, 20, 14), cordMat)
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.048, 20, 14), cordMat)
   ball.scale.set(1, 0.9, 1.1)
-  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.058, 0.42, 16), cordMat)
-  fore.position.set(0, -0.02, 0.22)
-  fore.rotation.x = Math.PI / 2
+  // the forearm runs from the fist back and down out of sight, toward the bottom right corner
+  const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.5, 16), cordMat)
+  const along = new THREE.Vector3(0.3, -0.55, 0.78).normalize()
+  fore.position.copy(along).multiplyScalar(0.27)
+  fore.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), along)
   fist.add(ball, fore)
 }
+openHand.scale.setScalar(0.85)
 camera.add(openHand, fist)
 openHand.traverse((m) => m.isMesh && (m.castShadow = false))
 
 // ---------- the bout ----------
 
-let bout = newBout(STYLES.steady, (Math.random() * 1e9) | 0)
+let bout = newBout(STYLES[LADDER[index].style], (Math.random() * 1e9) | 0)
 const mouse = { x: 0, y: 0.25 }
 let started = false
 
@@ -110,15 +149,23 @@ $('go').addEventListener('click', (e) => {
 const keys = new Set()
 window.addEventListener('keydown', (e) => {
   keys.add(e.key.toLowerCase())
+  if (e.key.toLowerCase() === 'm') {
+    sound.setMuted(!sound.isMuted())
+    save.muted = sound.isMuted()
+    keep()
+  }
   if (!started && (e.key === 'Enter' || e.key === ' ')) begin()
 })
 window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur', () => keys.clear())
+document.addEventListener('visibilitychange', () => sound.setHidden(document.hidden))
 
 function begin() {
+  sound.start()
   started = true
   $('title').classList.add('gone')
-  bout = newBout(STYLES.steady, (Math.random() * 1e9) | 0)
+  meet(index)
+  bout = newBout(STYLES[LADDER[index].style], (Math.random() * 1e9) | 0)
   moveHand(bout, mouse.x, mouse.y)
 }
 
@@ -139,6 +186,13 @@ function say(text, secs = 1.4) {
 
 function react(e) {
   const w = them.want
+  if (e.kind === 'throw') sound.whoosh(e.heavy)
+  if (e.kind === 'hit') sound.hit(e.target, e.counter || e.heavy)
+  if (e.kind === 'parry') sound.parry()
+  if (e.kind === 'miss') sound.miss()
+  if (e.kind === 'fight') sound.roar(0.4)
+  if (e.kind === 'round' && e.how === 'down') sound.fall()
+  if (e.kind === 'hit' && (e.counter || e.heavy)) sound.roar(0.6)
   if (e.kind === 'hit' && e.who === 'you') {
     const back = e.counter ? 0.2 : 0.12
     if (e.target === 'body') {
@@ -168,14 +222,48 @@ function react(e) {
     say(e.how === 'down' ? `Down! ${who} the round` : `Time. ${who} the round`, 2.6)
   }
   if (e.kind === 'over') {
-    say(e.winner === 'you' ? 'You win the bout' : 'He wins the bout', 99)
+    const m = LADDER[index]
+    const won = e.winner === 'you'
+    say(won ? `You beat ${m.name}` : `${m.name} wins the bout`, 99)
+    if (won) {
+      if (!save.beaten.includes(m.name)) save.beaten.push(m.name)
+      save.reached = Math.max(save.reached, Math.min(index + 1, LADDER.length - 1))
+      if (index === LADDER.length - 1) save.champion = true
+      keep()
+    }
     setTimeout(() => {
       started = false
-      $('title').classList.remove('gone')
-      $('title-sub').textContent = e.winner === 'you' ? 'You won. Click to fight again.' : 'He won. Click to fight again.'
-    }, 2600)
+      if (won && index < LADDER.length - 1) index++
+      showTitle(won ? (index === LADDER.length - 1 && save.champion ? 'You are the champion of the ground.' : `You beat ${m.name}.`) : `${m.name} put you down. Go again.`)
+    }, 2800)
   }
 }
+
+function showTitle(line) {
+  const m = LADDER[index]
+  $('msg').classList.remove('show')
+  $('title-sub').textContent = line || 'Put a man down twice to win the bout.'
+  $('go').textContent = `Fight ${m.name}`
+  const list = $('ladder')
+  list.replaceChildren(
+    ...LADDER.map((x, i) => {
+      const li = document.createElement('li')
+      li.textContent = x.name
+      if (save.beaten.includes(x.name)) li.className = 'beaten'
+      if (i === index) li.classList.add('next')
+      if (i <= save.reached) {
+        li.tabIndex = 0
+        li.onclick = () => {
+          index = i
+          showTitle(line)
+        }
+      } else li.classList.add('locked')
+      return li
+    }),
+  )
+  $('title').classList.remove('gone')
+}
+showTitle()
 
 // where a zone on the player's screen is, in the camera's own space, at a depth
 function zonePoint(z, depth = 0.45) {
@@ -224,12 +312,12 @@ function poseThem(dt) {
 
 function poseHands(dt) {
   const b = bout
-  const hp = zonePoint(b.you.hand, 0.42)
+  const hp = zonePoint(b.you.hand, 0.62)
   handKick = Math.max(0, handKick - dt * 5)
-  openHand.position.copy(hp).add(V(-0.02, -0.02, handKick * -0.08))
+  openHand.position.copy(hp).add(V(0, -0.03, handKick * -0.1))
   openHand.rotation.set(0.1, 0.25 - b.you.hand.x * 0.2, 0.15)
   // the fist: held at the side of the jaw, thrown at what the open hand points to
-  const rest = V(0.17, -0.19, -0.34)
+  const rest = V(0.2, -0.21, -0.52)
   const p = b.you.punch
   let at = rest.clone()
   if (p) {
@@ -250,7 +338,6 @@ function poseHands(dt) {
     } else at = far.clone().lerp(rest, Math.min(1, p.t / 0.3))
   } else if (b.you.holding && b.you.hold > 0.15) at = rest.clone().add(V(0.04, 0.03, 0.09)).add(V((Math.random() - 0.5) * 0.004, 0, 0))
   fist.position.lerp(at, Math.min(1, dt * 30))
-  fist.rotation.set(-0.2, -0.15, -0.3)
   fistKick = 0
 }
 
@@ -294,14 +381,18 @@ function frame(now) {
   them.update(dt, t)
   poseHands(dt)
 
-  beat = (t * 2.1) % 1
+  sound.drums()
+  sound.setHeat(1 - Math.min(bout.you.footing, bout.them.footing))
+  beat = sound.beatPhase()
   ring.update(t, dt, beat)
+  const p = bout.them.punch
+  glint.emissiveIntensity = p && p.stage === 'wind' ? Math.min(1, p.t / p.wind) * 0.9 : Math.max(0, glint.emissiveIntensity - dt * 4)
 
   // the player's eyes: a little bob, a shake when hit, a fall when down
   shake = Math.max(0, shake - dt * 3)
   flash = Math.max(0, flash - dt * 2.2)
   const down = bout.you.down ? 1 : 0
-  camera.position.set((Math.random() - 0.5) * shake * 0.05, 1.62 + Math.sin(t * 5.2) * 0.008 - down * 1.0, (Math.random() - 0.5) * shake * 0.03)
+  camera.position.set((Math.random() - 0.5) * shake * 0.05, 1.62 + Math.sin(t * 5.2) * 0.008 - down * 1.0, 0.42 + (Math.random() - 0.5) * shake * 0.03)
   camera.rotation.set(-0.08 + down * 0.5, 0, down * 0.3)
   if (messageT > 0) {
     messageT -= dt

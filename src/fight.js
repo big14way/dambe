@@ -65,9 +65,26 @@ function fighter() {
 }
 
 // A style is how one opponent fights. All times are in seconds.
+// wind: how long he draws the fist back (his warning). react: how long he takes to follow your aim with his guard.
+// guardSkill: how often he does. read: how often he aims at what your hand leaves open. rest: time between punches.
 export const STYLES = {
-  steady: { wind: 0.7, react: 0.55, guardSkill: 0.55, read: 0.3, feint: 0, rest: 1.6, body: 0.3, hook: 0.1, range: 1.15, counter: 0.3 },
+  steady: { wind: 0.72, react: 0.6, guardSkill: 0.5, read: 0.25, feint: 0, rest: 1.7, body: 0.3, hook: 0.1, range: 1.15, counter: 0.25 },
+  body: { wind: 0.62, react: 0.55, guardSkill: 0.55, read: 0.35, feint: 0, rest: 1.4, body: 0.6, hook: 0.1, range: 1.1, counter: 0.3 },
+  rush: { wind: 0.52, react: 0.7, guardSkill: 0.35, read: 0.3, feint: 0, rest: 0.75, body: 0.3, hook: 0.2, range: 1.0, counter: 0.2 },
+  wall: { wind: 0.55, react: 0.35, guardSkill: 0.8, read: 0.4, feint: 0, rest: 2.3, body: 0.3, hook: 0.2, range: 1.2, counter: 0.9 },
+  trick: { wind: 0.55, react: 0.5, guardSkill: 0.6, read: 0.45, feint: 0.35, rest: 1.1, body: 0.3, hook: 0.3, range: 1.15, counter: 0.4 },
+  champion: { wind: 0.46, react: 0.32, guardSkill: 0.75, read: 0.55, feint: 0.2, rest: 1.0, body: 0.35, hook: 0.25, range: 1.12, counter: 0.7 },
 }
+
+// The men you meet, in order. Names are common Hausa names; the men are made up.
+export const LADDER = [
+  { name: 'Sani', note: 'steady, and slow to draw back', style: 'steady', skin: '#5e3c27', cloth: ['#ece3cf', '#1f3a7a', '#a8322a'] },
+  { name: 'Bala', note: 'goes for the body', style: 'body', skin: '#4f321f', cloth: ['#d9c7a0', '#6b3b1f', '#2b2b2b'] },
+  { name: 'Audu', note: 'throws often, guards little', style: 'rush', skin: '#6a442c', cloth: ['#f0ece2', '#3d6b3a', '#c9a227'] },
+  { name: 'Garba', note: 'waits behind his hand, then answers', style: 'wall', skin: '#47301f', cloth: ['#1e2a4f', '#e8e0cc', '#7a2f2a'] },
+  { name: 'Tanko', note: 'draws back and does not always throw', style: 'trick', skin: '#5a3922', cloth: ['#b23a2a', '#f1ece0', '#203a78'] },
+  { name: 'Danjuma', note: 'the champion of the ground', style: 'champion', skin: '#3f2a1b', cloth: ['#f3efe6', '#c98a2b', '#1b1410'] },
+]
 
 export function newBout(style, seed = 7) {
   return {
