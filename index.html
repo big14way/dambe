@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Dambe</title>
+    <style>
+      :root { --ink: #fff7ea; --dim: rgba(255, 247, 234, 0.7); --red: #c8442e; --sand: #e9c58f; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #2a1a10; font-family: 'Avenir Next', 'Segoe UI', system-ui, sans-serif; color: var(--ink); user-select: none; }
+      canvas { display: block; width: 100%; height: 100%; cursor: none; }
+      .bar { position: absolute; height: 12px; border-radius: 6px; background: rgba(20, 10, 4, 0.55); overflow: hidden; box-shadow: 0 1px 0 rgba(255,255,255,0.15) inset; }
+      .bar i { display: block; height: 100%; transform-origin: left; background: linear-gradient(90deg, #f2d08c, #e59a4a); transition: transform 0.12s; }
+      #their { position: absolute; top: 22px; left: 50%; transform: translateX(-50%); width: min(520px, 60vw); text-align: center; }
+      #their .name { font-weight: 700; letter-spacing: 0.04em; font-size: 15px; text-shadow: 0 1px 4px rgba(0,0,0,0.5); margin-bottom: 6px; }
+      #their .bar { position: relative; width: 100%; }
+      #you { position: absolute; left: 24px; bottom: 24px; width: min(320px, 40vw); }
+      #you .label { font-size: 12px; color: var(--dim); margin: 6px 0 4px; letter-spacing: 0.06em; text-transform: uppercase; }
+      #you .bar { position: relative; width: 100%; }
+      #your-breath { background: linear-gradient(90deg, #b9d6f2, #7fa8d8); }
+      #you .breath { height: 7px; }
+      #clockbox { position: absolute; top: 18px; right: 26px; text-align: right; text-shadow: 0 1px 4px rgba(0,0,0,0.5); }
+      #clock { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .pips { font-size: 14px; letter-spacing: 0.2em; }
+      #msg { position: absolute; top: 32%; left: 50%; transform: translate(-50%, -50%) scale(0.96); font-size: clamp(26px, 4vw, 52px); font-weight: 800; letter-spacing: 0.02em; text-shadow: 0 2px 14px rgba(0,0,0,0.55); opacity: 0; transition: opacity 0.18s, transform 0.18s; pointer-events: none; white-space: nowrap; }
+      #msg.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+      #flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at center, rgba(160, 20, 10, 0) 40%, rgba(160, 20, 10, 0.55) 100%); }
+      #title { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 60%, rgba(30, 14, 6, 0.15), rgba(30, 14, 6, 0.72)); transition: opacity 0.5s; }
+      #title.gone { opacity: 0; pointer-events: none; }
+      #title h1 { margin: 0; font-size: clamp(64px, 12vw, 150px); letter-spacing: 0.02em; line-height: 0.9; font-weight: 900; color: var(--sand); text-shadow: 0 4px 30px rgba(0,0,0,0.5); text-align: center; }
+      #title p { margin: 14px auto 0; max-width: 560px; text-align: center; color: var(--ink); font-size: 17px; line-height: 1.45; }
+      #title .keys { color: var(--dim); font-size: 14px; margin-top: 18px; }
+      #title button { margin-top: 26px; font: inherit; font-weight: 700; font-size: 18px; padding: 12px 30px; border-radius: 999px; border: 0; background: var(--sand); color: #2a1a10; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <div id="flash"></div>
+    <div id="their"><div class="name" id="their-name">Sani, the steady one</div><div class="bar"><i id="their-footing"></i></div></div>
+    <div id="clockbox"><div id="clock">75</div><div class="pips">You <span id="pips-you">○○</span></div><div class="pips">Him <span id="pips-them">○○</span></div></div>
+    <div id="you"><div class="label">Your footing</div><div class="bar"><i id="your-footing"></i></div><div class="label">Breath</div><div class="bar breath"><i id="your-breath"></i></div></div>
+    <div id="msg"></div>
+    <div id="title">
+      <div>
+        <h1>Dambe</h1>
+        <p>Hausa boxing. One hand open, one fist bound in cord. Your open hand guards, and the fist strikes where it points.</p>
+        <p class="keys">Mouse: move the open hand &nbsp;·&nbsp; Click: strike &nbsp;·&nbsp; Hold: heavy strike &nbsp;·&nbsp; W / S: step in and out</p>
+        <p id="title-sub" class="keys">Put a man down twice to win the bout.</p>
+        <button id="go">Step into the ring</button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
