@@ -21,7 +21,7 @@ export const PARRY = 0.3 // how near the open hand has to be to the line of a pu
 // Footing lost to each kind of punch.
 const HURT = { head: 0.14, hook: 0.17, body: 0.1 }
 const BODY_WIND = 0.25 // breath a body punch takes from the one it lands on
-const COUNTER = 2
+const COUNTER = 1.6
 const HEAVY = 1.7
 
 const PLAYER_PUNCH = {
@@ -67,13 +67,14 @@ function fighter() {
 // A style is how one opponent fights. All times are in seconds.
 // wind: how long he draws the fist back (his warning). react: how long he takes to follow your aim with his guard.
 // guardSkill: how often he does. read: how often he aims at what your hand leaves open. rest: time between punches.
+// recover: how long he stays open after his punch is turned aside. power: how hard his punches land.
 export const STYLES = {
-  steady: { wind: 0.72, react: 0.6, guardSkill: 0.5, read: 0.25, feint: 0, rest: 1.7, body: 0.3, hook: 0.1, range: 1.15, counter: 0.25 },
-  body: { wind: 0.62, react: 0.55, guardSkill: 0.55, read: 0.35, feint: 0, rest: 1.4, body: 0.6, hook: 0.1, range: 1.1, counter: 0.3 },
-  rush: { wind: 0.52, react: 0.7, guardSkill: 0.35, read: 0.3, feint: 0, rest: 0.75, body: 0.3, hook: 0.2, range: 1.0, counter: 0.2 },
-  wall: { wind: 0.55, react: 0.35, guardSkill: 0.8, read: 0.4, feint: 0, rest: 2.3, body: 0.3, hook: 0.2, range: 1.2, counter: 0.9 },
-  trick: { wind: 0.55, react: 0.5, guardSkill: 0.6, read: 0.45, feint: 0.35, rest: 1.1, body: 0.3, hook: 0.3, range: 1.15, counter: 0.4 },
-  champion: { wind: 0.46, react: 0.32, guardSkill: 0.75, read: 0.55, feint: 0.2, rest: 1.0, body: 0.35, hook: 0.25, range: 1.12, counter: 0.7 },
+  steady: { wind: 0.75, react: 0.6, guardSkill: 0.5, reflex: 0.15, read: 0.25, punish: 0.2, feint: 0, combo: 0, rest: 1.7, body: 0.3, hook: 0.1, range: 1.15, counter: 0.25, recover: 0.85, power: 1 },
+  body: { wind: 0.6, react: 0.55, guardSkill: 0.55, reflex: 0.25, read: 0.35, punish: 0.35, feint: 0, combo: 0.15, rest: 1.3, body: 0.6, hook: 0.1, range: 1.1, counter: 0.35, recover: 0.75, power: 1.1 },
+  rush: { wind: 0.46, react: 0.7, guardSkill: 0.35, reflex: 0.15, read: 0.3, punish: 0.4, feint: 0, combo: 0.35, rest: 0.75, body: 0.3, hook: 0.2, range: 1.0, counter: 0.35, recover: 0.7, power: 0.95 },
+  wall: { wind: 0.5, react: 0.35, guardSkill: 0.8, reflex: 0.45, read: 0.4, punish: 0.35, feint: 0, combo: 0.1, rest: 2.0, body: 0.3, hook: 0.2, range: 1.2, counter: 0.7, recover: 0.62, power: 1.2 },
+  trick: { wind: 0.48, react: 0.5, guardSkill: 0.6, reflex: 0.35, read: 0.5, punish: 0.5, feint: 0.4, combo: 0.3, rest: 1.0, body: 0.3, hook: 0.3, range: 1.15, counter: 0.5, recover: 0.62, power: 1.1 },
+  champion: { wind: 0.4, react: 0.32, guardSkill: 0.75, reflex: 0.42, read: 0.6, punish: 0.5, feint: 0.25, combo: 0.4, rest: 0.95, body: 0.35, hook: 0.25, range: 1.12, counter: 0.75, recover: 0.56, power: 1.25 },
 }
 
 // The men you meet, in order. Names are common Hausa names; the men are made up.
@@ -81,8 +82,8 @@ export const LADDER = [
   { name: 'Sani', note: 'steady, and slow to draw back', style: 'steady', skin: '#5e3c27', cloth: ['#ece3cf', '#1f3a7a', '#a8322a'] },
   { name: 'Bala', note: 'goes for the body', style: 'body', skin: '#4f321f', cloth: ['#d9c7a0', '#6b3b1f', '#2b2b2b'] },
   { name: 'Audu', note: 'throws often, guards little', style: 'rush', skin: '#6a442c', cloth: ['#f0ece2', '#3d6b3a', '#c9a227'] },
-  { name: 'Garba', note: 'waits behind his hand, then answers', style: 'wall', skin: '#47301f', cloth: ['#1e2a4f', '#e8e0cc', '#7a2f2a'] },
   { name: 'Tanko', note: 'draws back and does not always throw', style: 'trick', skin: '#5a3922', cloth: ['#b23a2a', '#f1ece0', '#203a78'] },
+  { name: 'Garba', note: 'waits behind his hand, then answers', style: 'wall', skin: '#47301f', cloth: ['#1e2a4f', '#e8e0cc', '#7a2f2a'] },
   { name: 'Danjuma', note: 'the champion of the ground', style: 'champion', skin: '#3f2a1b', cloth: ['#f3efe6', '#c98a2b', '#1b1410'] },
 ]
 
@@ -98,7 +99,7 @@ export function newBout(style, seed = 7) {
     phaseT: 1.6,
     winner: null, // 'you' or 'them' once the bout is over
     you: { ...fighter(), hand: { x: 0, y: 0.25 }, want: { x: 0, y: 0.25 }, hold: 0, holding: false, move: 0 },
-    them: { ...fighter(), guard: 'head', guardNext: null, guardAt: 0, rest: 1.2, move: 0, think: 0, aimSeen: 'head', aimSince: 0 },
+    them: { ...fighter(), guard: 'head', guardNext: null, guardAt: 0, rest: 1.2, move: 0, think: 0, aimSeen: 'head', aimSince: 0, combo: 0 },
     events: [], // what happened this step, for the picture and the sound
   }
 }
@@ -129,6 +130,11 @@ export function release(b) {
   const target = aimOf(y.hand.x, y.hand.y)
   const p = PLAYER_PUNCH[target]
   y.punch = { target, heavy, stage: 'wind', t: 0, wind: p.wind * (heavy ? 2.2 : 1), go: p.go, feint: false }
+  // the other man may see it coming and get his hand there: likelier for a slow heavy punch
+  if (b.them.open <= 0 && !b.them.punch && b.rand() < b.style.reflex * (heavy ? 1.6 : 1)) {
+    b.them.guardNext = target
+    b.them.guardAt = b.t + 0.06
+  }
   b.events.push({ kind: 'throw', who: 'you', target, heavy })
 }
 export function step(b, dir) {
@@ -203,7 +209,7 @@ function punches(b, dt, a, d, who) {
     p.stage = 'back'
     p.t = 0
     land(b, a, d, who, p)
-  } else if (p.stage === 'back' && p.t >= BACK * (p.heavy ? 1.6 : 1)) {
+  } else if (p.stage === 'back' && p.t >= BACK * (p.heavy ? 1.6 : 1) * (a.combo ? 0.5 : 1)) {
     a.punch = null
   }
 }
@@ -220,12 +226,14 @@ function land(b, a, d, who, p) {
   if (who === 'them') parried = d.open <= 0 && covers(b.you.hand, p.target)
   else parried = d.open <= 0 && d.guard === p.target
   if (parried) {
-    a.open = who === 'them' ? 0.6 : 0.45
+    // the one whose punch was turned aside is open for a moment; the other may answer into it
+    a.open = who === 'them' ? b.style.recover : 0.5
+    if (who === 'you') b.them.answer = b.rand() < b.style.counter
     b.events.push({ kind: 'parry', who: other, target: p.target })
     return
   }
   const counter = d.open > 0
-  let hurt = HURT[p.target] * (counter ? COUNTER : 1) * (p.heavy ? HEAVY : 1)
+  let hurt = HURT[p.target] * (counter ? COUNTER : 1) * (p.heavy ? HEAVY : 1) * (who === 'them' ? b.style.power : 1)
   d.footing -= hurt
   d.sinceHit = 0
   d.open = 0
@@ -267,6 +275,7 @@ function nextPhase(b) {
   b.dist = 2.2
   for (const f of [b.you, b.them]) Object.assign(f, { footing: 1, breath: 1, punch: null, open: 0, sinceHit: 9, down: false })
   b.them.rest = 1.2
+  b.them.combo = 0
   b.phase = 'ready'
   b.phaseT = 1.6
 }
@@ -299,9 +308,19 @@ function think(b, dt) {
   // punching
   if (them.punch || them.open > 0) return
   them.rest -= dt
-  const counterNow = you.open > 0 && rand() < s.counter * dt * 20
-  if (them.rest > 0 && !counterNow) return
+  const counterNow = you.open > 0 && them.answer
+  them.answer = false
+  // a hand that has left the head to aim low or wide leaves the head open, and he sees it
+  const punishNow = !covers(you.hand, 'head') && them.rest < s.rest * 0.6 && rand() < s.punish * dt * 4
+  const comboNow = !!them.combo
+  if (them.rest > 0 && !counterNow && !punishNow && !comboNow) return
   if (b.dist > REACH + 0.05) return
+  if (punishNow && !counterNow && !comboNow) {
+    them.punch = { target: 'head', heavy: false, stage: 'wind', t: 0, wind: s.wind * 0.75, go: 0.16, feint: false }
+    them.rest = s.rest * (0.7 + rand() * 0.6)
+    b.events.push({ kind: 'throw', who: 'them', target: 'head' })
+    return
+  }
   let target
   const open = ['head', 'hook', 'body'].filter((z) => !covers(you.hand, z))
   if (open.length && rand() < s.read) target = open[Math.floor(rand() * open.length)]
@@ -309,8 +328,14 @@ function think(b, dt) {
     const r = rand()
     target = r < s.body ? 'body' : r < s.body + s.hook ? 'hook' : 'head'
   }
-  const wind = counterNow ? 0.25 : s.wind * (0.85 + rand() * 0.3) * (target === 'hook' ? 1.15 : 1)
-  them.punch = { target, heavy: false, stage: 'wind', t: 0, wind, go: target === 'hook' ? 0.2 : 0.16, feint: rand() < s.feint }
+  if (comboNow) {
+    // the second punch of two comes quick, somewhere the first did not go
+    const others = ['head', 'hook', 'body'].filter((z) => z !== them.combo.after)
+    target = others[Math.floor(rand() * others.length)]
+  }
+  const wind = counterNow ? 0.3 : comboNow ? 0.3 : s.wind * (0.85 + rand() * 0.3) * (target === 'hook' ? 1.15 : 1)
+  them.punch = { target, heavy: false, stage: 'wind', t: 0, wind, go: target === 'hook' ? 0.2 : 0.16, feint: !comboNow && rand() < s.feint }
+  them.combo = !comboNow && !them.punch.feint && rand() < s.combo ? { after: target, armed: false } : 0
   them.rest = s.rest * (0.7 + rand() * 0.6)
   b.events.push({ kind: 'throw', who: 'them', target })
 }

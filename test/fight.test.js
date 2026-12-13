@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { newBout, update, moveHand, press, release, aimOf, covers, ZONES, REACH, STYLES, LADDER } from '../src/fight.js'
 const awaitLadder = { LADDER }
 
-const idle = { ...STYLES.steady, rest: 1e9, guardSkill: 0, counter: 0 }
+const idle = { ...STYLES.steady, rest: 1e9, guardSkill: 0, counter: 0, reflex: 0, punish: 0 }
 function started(style = idle) {
   const b = newBout(style, 3)
   b.dist = 1.1
@@ -44,7 +44,7 @@ test('a punch to an uncovered head lands', () => {
   assert.ok(Math.abs(b.you.footing - (1 - 0.14)) < 1e-9)
 })
 
-test('the open hand in the line of the punch turns it aside, and a counter then lands double', () => {
+test('the open hand in the line of the punch turns it aside, and a counter then lands harder', () => {
   const b = started(); hold(b)
   moveHand(b, ZONES.head.x, ZONES.head.y); run(b, 0.3)
   theyThrow(b, 'head')
@@ -56,7 +56,7 @@ test('the open hand in the line of the punch turns it aside, and a counter then 
   const ev2 = run(b, 0.3)
   const hit = ev2.find((e) => e.kind === 'hit' && e.who === 'you')
   assert.ok(hit && hit.counter, 'counter lands')
-  assert.ok(Math.abs(b.them.footing - (1 - 0.28)) < 1e-9)
+  assert.ok(Math.abs(b.them.footing - (1 - 0.14 * 1.6)) < 1e-9)
 })
 
 test('a punch thrown at a part the other fighter guards is blocked and leaves the thrower open', () => {
