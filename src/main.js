@@ -9,6 +9,8 @@ import { buildCrowd } from './crowd.js'
 import { loadFighters, makeFighter, makeArms, cordMaterial } from './body.js'
 import * as sound from './sound.js'
 import { newBout, update as tick, moveHand, press, release, step, aimOf, ZONES, STYLES, LADDER } from './fight.js'
+import * as platform from './platform.js'
+import { FEATS, featWatcher } from './feats.js'
 
 const $ = (id) => document.getElementById(id)
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
@@ -75,7 +77,7 @@ fit()
 // ---------- what the player has done, kept in the browser ----------
 
 const KEY = 'dambe-1'
-const save = { reached: 0, beaten: [], muted: false, champion: false }
+const save = { reached: 0, beaten: [], muted: false, champion: false, wins: 0, feats: {} }
 try {
   Object.assign(save, JSON.parse(localStorage.getItem(KEY)) || {})
 } catch {}
@@ -85,6 +87,44 @@ function keep() {
   } catch {}
 }
 sound.setMuted(!!save.muted)
+if (!save.feats || typeof save.feats !== 'object') save.feats = {}
+
+// the page the game is played on can pause it and silence it
+let paused = false
+let hostMuted = false
+const hush = () => sound.setHidden(document.hidden || paused || hostMuted)
+
+// feats: 1 = earned here, 2 = the page has it too
+const toasts = []
+function nextToast() {
+  if (nextToast.busy || !toasts.length) return
+  const f = toasts.shift()
+  nextToast.busy = true
+  $('toast-title').textContent = f.title
+  $('toast-text').textContent = f.description
+  $('toast').classList.add('show')
+  setTimeout(() => {
+    $('toast').classList.remove('show')
+    setTimeout(() => {
+      nextToast.busy = false
+      nextToast()
+    }, 300)
+  }, 3200)
+}
+function earn(id) {
+  if (!save.feats[id]) {
+    save.feats[id] = 1
+    toasts.push(FEATS.find((f) => f.id === id))
+    nextToast()
+    keep()
+  }
+  if (save.feats[id] === 1)
+    platform.unlock(id).then((ok) => {
+      if (!ok) return
+      save.feats[id] = 2
+      keep()
+    })
+}
 
 // ---------- the other fighter ----------
 
@@ -178,6 +218,7 @@ openHand.traverse((m) => m.isMesh && (m.castShadow = false))
 // ---------- the bout ----------
 
 let bout = newBout(STYLES[LADDER[index].style], (Math.random() * 1e9) | 0)
+let feats = featWatcher()
 const mouse = { x: 0, y: 0.25 }
 let started = false
 
@@ -216,7 +257,7 @@ window.addEventListener('keydown', (e) => {
 })
 window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()))
 window.addEventListener('blur', () => keys.clear())
-document.addEventListener('visibilitychange', () => sound.setHidden(document.hidden))
+document.addEventListener('visibilitychange', hush)
 
 function begin() {
   if (!A) return
@@ -225,6 +266,7 @@ function begin() {
   $('title').classList.add('gone')
   meet(index)
   bout = newBout(STYLES[LADDER[index].style], (Math.random() * 1e9) | 0)
+  feats = featWatcher()
   moveHand(bout, mouse.x, mouse.y)
 }
 
@@ -256,6 +298,7 @@ function hint(text) {
 
 function react(e) {
   const w = them.want
+  for (const id of feats(e, LADDER[index].name)) earn(id)
   if (e.kind === 'fight' && e.round === 1) hint('Watch his bound fist. Put your open hand where it will land.')
   if (e.kind === 'parry' && e.who === 'you') hint('Turned aside. He is open: click now to strike back.')
   if (e.kind === 'hit' && e.who === 'them' && !e.counter) hint(e.target === 'body' ? 'Fist low by his hip means the body. Drop your hand.' : e.target === 'hook' ? 'Fist out wide means a hook. Move your hand to the left.' : 'Fist back by his ear means the head. Keep your hand up.')
@@ -303,7 +346,9 @@ function react(e) {
       if (!save.beaten.includes(m.name)) save.beaten.push(m.name)
       save.reached = Math.max(save.reached, Math.min(index + 1, LADDER.length - 1))
       if (index === LADDER.length - 1) save.champion = true
+      save.wins = (save.wins || 0) + 1
       keep()
+      platform.postWins(save.wins)
     }
     setTimeout(() => {
       started = false
@@ -450,6 +495,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000)
   last = now
   const t = now / 1000
+  if (paused) return
 
   if (started) {
     step(bout, (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0))
@@ -489,4 +535,20 @@ function frame(now) {
 }
 requestAnimationFrame(frame)
 
-if (import.meta.env.DEV) Object.assign(window, { bout: () => bout, fighter: () => them, crowd: () => crowd, camera, scene, renderer })
+platform.start({
+  onPause: (on) => {
+    paused = on
+    keys.clear()
+    hush()
+  },
+  onMute: (on) => {
+    hostMuted = on
+    hush()
+  },
+}).then(() => {
+  // anything earned before the page was reached goes up now
+  for (const [id, state] of Object.entries(save.feats)) if (state === 1) earn(id)
+  if (save.wins > 0) platform.postWins(save.wins)
+})
+
+if (import.meta.env.DEV) Object.assign(window, { bout: () => bout, fighter: () => them, crowd: () => crowd, react, camera, scene, renderer })

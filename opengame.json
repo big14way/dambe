@@ -1,0 +1,77 @@
+{
+  "title": "Dambe",
+  "tagline": "Hausa boxing in first person: your open hand guards and points, your cord-bound fist strikes.",
+  "description": "Dambe is the boxing of the Hausa butchers of northern Nigeria: one hand open to guard, the other bound in cord. Watch where the other man draws his fist back, put your open hand there to turn the punch aside, then strike where his guard is not. Three rounds, first to two, and six men to beat on the way to champion of the ground, with drummers and a crowd round the ring.",
+  "genre": "fighting",
+  "kind": "game",
+  "build": {
+    "command": "npm run build",
+    "output": "dist"
+  },
+  "controls": [
+    "mouse",
+    "keyboard"
+  ],
+  "players": "single",
+  "requires": {
+    "renderer": "webgl2",
+    "desktopOnly": true
+  },
+  "leaderboards": [
+    {
+      "key": "bouts",
+      "order": "desc",
+      "label": "Bouts won",
+      "min": 0,
+      "max": 100000
+    }
+  ],
+  "achievements": [
+    {
+      "id": "turned_aside",
+      "title": "Turned aside",
+      "description": "Turn a punch aside with your open hand."
+    },
+    {
+      "id": "straight_back",
+      "title": "Straight back",
+      "description": "Land a counter right after turning a punch aside."
+    },
+    {
+      "id": "full_weight",
+      "title": "Full weight",
+      "description": "Land a heavy punch."
+    },
+    {
+      "id": "down_he_goes",
+      "title": "Down he goes",
+      "description": "Put a man down."
+    },
+    {
+      "id": "untouched",
+      "title": "Untouched",
+      "description": "Win a round without being hit."
+    },
+    {
+      "id": "first_bout",
+      "title": "First bout",
+      "description": "Beat Sani."
+    },
+    {
+      "id": "two_straight",
+      "title": "Two straight",
+      "description": "Win a bout without losing a round."
+    },
+    {
+      "id": "halfway",
+      "title": "Halfway up",
+      "description": "Beat Audu, the third man."
+    },
+    {
+      "id": "champion",
+      "title": "Champion of the ground",
+      "description": "Beat Danjuma, the last man."
+    }
+  ],
+  "sdk": "^0.5"
+}
