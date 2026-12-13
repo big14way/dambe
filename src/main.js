@@ -1,6 +1,11 @@
 import * as THREE from 'three'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { buildRing } from './ring.js'
-import { makeFighter } from './body.js'
+import { loadFighters, makeFighter, cordMaterial } from './body.js'
 import * as sound from './sound.js'
 import { newBout, update as tick, moveHand, press, release, step, aimOf, ZONES, STYLES, LADDER } from './fight.js'
 
@@ -22,6 +27,31 @@ const camera = new THREE.PerspectiveCamera(56, 1, 0.03, 200)
 scene.add(camera)
 const ring = buildRing(scene)
 
+// after the picture is drawn: a soft glow on the brightest light, then a warm grade, a darker edge and fine grain
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType }))
+composer.addPass(new RenderPass(scene, camera))
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.32, 0.55, 0.9)
+composer.addPass(bloom)
+const grade = new ShaderPass({
+  uniforms: { tDiffuse: { value: null }, time: { value: 0 }, hurt: { value: 0 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform float time; uniform float hurt; varying vec2 vUv;
+    float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+    void main(){
+      vec4 c = texture2D(tDiffuse, vUv);
+      vec2 d = vUv - 0.5;
+      float v = smoothstep(0.85, 0.25, length(d * vec2(1.1, 1.0)));
+      c.rgb *= mix(0.55, 1.0, v);
+      c.rgb = mix(c.rgb, c.rgb * vec3(1.05, 0.98, 0.9), 0.5);
+      c.rgb = mix(c.rgb, vec3(0.6, 0.05, 0.02), hurt * (1.0 - v) * 0.8);
+      c.rgb += (hash(vUv * 900.0 + time) - 0.5) * 0.025;
+      gl_FragColor = c;
+    }`,
+})
+composer.addPass(grade)
+composer.addPass(new OutputPass())
+
 const PIXELS = 9e6
 let thrift = 1
 function sharpness(w, h) {
@@ -33,6 +63,8 @@ function fit() {
   const h = window.innerHeight
   renderer.setPixelRatio(sharpness(w, h))
   renderer.setSize(w, h)
+  composer.setPixelRatio(renderer.getPixelRatio())
+  composer.setSize(w, h)
   camera.aspect = w / h
   camera.updateProjectionMatrix()
 }
@@ -56,27 +88,42 @@ sound.setMuted(!!save.muted)
 // ---------- the other fighter ----------
 
 let index = Math.min(save.reached, LADDER.length - 1)
+// each man's body (tools/make-fighters.py), skin and height
+const LOOK = {
+  Sani: { body: 'sani', skin: 'young', height: 1.76 },
+  Bala: { body: 'bala', skin: 'middleage', height: 1.74, tint: '#f2e4da' },
+  Audu: { body: 'audu', skin: 'young', height: 1.77, tint: '#fff2ea' },
+  Tanko: { body: 'tanko', skin: 'young', height: 1.84, tint: '#e8d8cc' },
+  Garba: { body: 'garba', skin: 'middleage', height: 1.82, tint: '#e4d2c4' },
+  Danjuma: { body: 'danjuma', skin: 'young', height: 1.86, tint: '#d9c6b8' },
+}
+let A = null // the loaded bodies
 let them = null
 let glint = null
 function meet(i) {
   index = i
   const m = LADDER[i]
+  $('their-name').textContent = `${m.name}, ${m.note}`
+  if (!A) return
   if (them) scene.remove(them.group)
-  them = makeFighter({ skin: m.skin, cloth: m.cloth })
+  them = makeFighter({ ...LOOK[m.name], cloth: m.cloth }, A)
   scene.add(them.group)
   // his bound fist catches the light as he draws it back: the warning a watching fighter reads
   glint = them.fist.material.clone()
   glint.emissive = new THREE.Color('#ffb060')
   glint.emissiveIntensity = 0
   them.fist.material = glint
-  $('their-name').textContent = `${m.name}, ${m.note}`
 }
-meet(index)
+loadFighters().then((a) => {
+  A = a
+  meet(index)
+  $('go').disabled = false
+})
 
 // ---------- the player's own hands, seen from behind the eyes ----------
 
 const skinMat = new THREE.MeshStandardMaterial({ color: '#6a4430', roughness: 0.55 })
-const cordMat = them.materials.cord
+const cordMat = cordMaterial()
 const openHand = new THREE.Group()
 {
   // palm a little cupped, fingers together and up, thumb out: the open hand that fends
@@ -161,6 +208,7 @@ window.addEventListener('blur', () => keys.clear())
 document.addEventListener('visibilitychange', () => sound.setHidden(document.hidden))
 
 function begin() {
+  if (!A) return
   sound.start()
   started = true
   $('title').classList.add('gone')
@@ -292,24 +340,25 @@ function poseThem(dt) {
   const s = b.them
   const w = them.want
   const local = (p) => them.group.worldToLocal(p.clone())
+  const S = (x, y, z) => V(x, y, z).multiplyScalar(them.size)
   w.crouch += (0.06 + (1 - s.footing) * 0.08 - w.crouch) * Math.min(1, dt * 3)
   w.lean += (0.06 - w.lean) * Math.min(1, dt * 3)
   w.sway = s.footing < 0.35 ? Math.sin(b.t * 3) * (0.35 - s.footing) * 3 : 0
   w.down = s.down ? 1 : 0
   // the open hand guards what it was told to
-  const guard = { head: V(0.05, 1.56, 0.3), body: V(0.02, 1.18, 0.32), hook: V(0.2, 1.6, 0.2) }[s.guard]
-  w.lead.copy(s.open > 0 ? V(0.18, 1.2, 0.25) : guard)
+  const guard = { head: S(0.1, 1.56, 0.34), body: S(0.04, 1.12, 0.34), hook: S(0.24, 1.6, 0.24) }[s.guard]
+  w.lead.copy(s.open > 0 ? S(0.18, 1.2, 0.25) : guard)
   w.twist = 0.18
   w.fast = false
   const p = s.punch
-  if (!p) w.spear.set(-0.17, 1.52, 0.02)
+  if (!p) w.spear.copy(S(-0.15, 1.5, 0.12))
   else if (p.stage === 'wind') {
     // three different draws, so a watching fighter can tell them apart:
     // straight back by the ear for the head, wide out to the side for the hook, down by the hip for the body
     const k = Math.min(1, p.t / p.wind)
     const e = 1 - (1 - k) * (1 - k)
-    const back = { head: V(-0.2, 1.74, -0.3), hook: V(-0.58, 1.52, -0.06), body: V(-0.26, 1.04, -0.14) }[p.target]
-    w.spear.copy(V(-0.17, 1.52, 0.02)).lerp(back, e)
+    const back = { head: S(-0.2, 1.66, -0.28), hook: S(-0.56, 1.42, -0.06), body: S(-0.26, 1.0, -0.14) }[p.target]
+    w.spear.copy(S(-0.15, 1.5, 0.12)).lerp(back, e)
     w.twist = 0.18 + (p.target === 'hook' ? 0.2 : 0.38) * e
     if (p.target === 'body') {
       w.crouch = 0.06 + 0.14 * e
@@ -318,7 +367,7 @@ function poseThem(dt) {
   } else if (p.stage === 'go') {
     const at = camera.localToWorld(zonePoint(ZONES[p.target], 0.12))
     const k = Math.min(1, p.t / p.go)
-    const from = p.target === 'hook' ? V(-0.5, 1.6, 0.1) : V(-0.2, 1.5, 0.1)
+    const from = p.target === 'hook' ? S(-0.5, 1.5, 0.1) : S(-0.2, 1.45, 0.12)
     const to = local(at)
     const mid = from.clone().lerp(to, k)
     if (p.target === 'hook') mid.x -= Math.sin(k * Math.PI) * 0.25
@@ -327,7 +376,7 @@ function poseThem(dt) {
     w.fast = true
     w.lean = 0.15
   } else {
-    w.spear.lerp(V(-0.17, 1.52, 0.02), 0.2)
+    w.spear.lerp(S(-0.15, 1.5, 0.12), 0.2)
     w.twist = -0.1
   }
 }
@@ -342,7 +391,7 @@ function poseHands(dt) {
   const rest = V(0.2, -0.21, -0.52)
   const p = b.you.punch
   let at = rest.clone()
-  if (p) {
+  if (p && them) {
     const target = aimOf(b.you.hand.x, b.you.hand.y)
     const j = them.joints
     const world = target === 'body' ? j.chest.clone().add(V(0, -0.15, 0)) : j.head.clone()
@@ -370,7 +419,6 @@ const hud = {
   clock: $('clock'),
   pipsYou: $('pips-you'),
   pipsThem: $('pips-them'),
-  flash: $('flash'),
 }
 function drawHud() {
   const b = bout
@@ -380,7 +428,6 @@ function drawHud() {
   hud.clock.textContent = Math.ceil(b.clock)
   hud.pipsYou.textContent = '●'.repeat(b.you.rounds) + '○'.repeat(2 - b.you.rounds)
   hud.pipsThem.textContent = '●'.repeat(b.them.rounds) + '○'.repeat(2 - b.them.rounds)
-  hud.flash.style.opacity = flash
 }
 
 // ---------- the loop ----------
@@ -398,9 +445,11 @@ function frame(now) {
     tick(bout, dt)
     for (const e of bout.events) react(e)
   }
-  them.group.position.set(0, 0, -bout.dist)
-  poseThem(dt)
-  them.update(dt, t)
+  if (them) {
+    them.group.position.set(0, 0, -bout.dist)
+    poseThem(dt)
+    them.update(dt, t)
+  }
   poseHands(dt)
 
   sound.drums()
@@ -408,7 +457,7 @@ function frame(now) {
   beat = sound.beatPhase()
   ring.update(t, dt, beat)
   const p = bout.them.punch
-  glint.emissiveIntensity = p && p.stage === 'wind' ? Math.min(1, p.t / p.wind) * 0.9 : Math.max(0, glint.emissiveIntensity - dt * 4)
+  if (glint) glint.emissiveIntensity = p && p.stage === 'wind' ? Math.min(1, p.t / p.wind) * 0.9 : Math.max(0, glint.emissiveIntensity - dt * 4)
 
   // the player's eyes: a little bob, a shake when hit, a fall when down
   shake = Math.max(0, shake - dt * 3)
@@ -422,7 +471,9 @@ function frame(now) {
   }
   void message
   drawHud()
-  renderer.render(scene, camera)
+  grade.uniforms.time.value = t % 100
+  grade.uniforms.hurt.value = flash
+  composer.render()
 }
 requestAnimationFrame(frame)
 

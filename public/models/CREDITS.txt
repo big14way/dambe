@@ -1,0 +1,9 @@
+Models and moves in Dambe
+
+fighters/*.glb   The six fighters, made for Dambe with MakeHuman (the MPFB 2 add-on for Blender) by
+                 tools/make-fighters.py. MakeHuman's base mesh, shape targets and rig are CC0 (public domain).
+skin/young.webp, skin/middleage.webp
+                 MakeHuman system skins (young and middle-aged dark-skinned male), CC0 (public domain).
+                 Taken from characters the author generated earlier with the same tools.
+anim/hurt-1.glb  Falls and getting up (Knocked Down, Getting Up and others) from Mixamo (mixamo.com, Adobe),
+                 used under Mixamo's terms for use in games; skeleton and moves only, no character.

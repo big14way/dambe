@@ -1,16 +1,20 @@
-// A fighter built from simple shapes. Each frame the joints are worked out from a few
-// numbers (crouch, lean, twist, where each hand should be), and every limb is laid
-// between two joints. Nothing is loaded: the cord, the cloth and the skin are drawn here.
+// A fighter: a MakeHuman body (tools/make-fighters.py) on the Mixamo rig, posed bone by bone each frame
+// from a few numbers (crouch, lean, twist, where each hand should be). Falls and getting up are Mixamo moves
+// fitted to the body (retarget.js). The cord round the striking arm, the wrapper and the charms are made here.
 //
 // Local frame: the fighter stands on y = 0 and faces +z. Their right hand is on -x.
 
 import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
+import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js'
+import { retargetClip } from './retarget.js'
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
+const Q = () => new THREE.Quaternion()
 const UP = V(0, 1, 0)
 
-const ARM = [0.29, 0.27] // upper arm, forearm
-const LEG = [0.45, 0.45] // thigh, shin
+export const BODIES = ['sani', 'bala', 'audu', 'tanko', 'garba', 'danjuma']
 
 // Twisted cord: diagonal bands with a little shading in each.
 function cordTexture() {
@@ -60,189 +64,364 @@ function clothTexture(a, b, c) {
   return t
 }
 
+export function cordMaterial() {
+  return new THREE.MeshStandardMaterial({ map: cordTexture(), roughness: 0.9 })
+}
+
 // Two-bone reach: where the elbow (or knee) goes for a hand (or foot) at `end`.
 export function bend(root, end, a, b, pole, out = V()) {
   const dir = end.clone().sub(root)
   let d = dir.length()
   d = Math.max(Math.abs(a - b) + 1e-3, Math.min(a + b - 1e-3, d))
   dir.normalize()
-  const x = (a * a - b * b + d * d) / (2 * d)
+  const x = Math.max(-a, Math.min(a, (a * a - b * b + d * d) / (2 * d)))
   const h = Math.sqrt(Math.max(0, a * a - x * x))
   const side = pole.clone().sub(dir.clone().multiplyScalar(pole.dot(dir))).normalize()
-  out.copy(root).addScaledVector(dir, x).addScaledVector(side, h)
-  const reach = end.clone().sub(root)
-  if (reach.length() > a + b) end.copy(root).addScaledVector(reach.normalize(), a + b - 1e-3)
-  return out
+  return out.copy(root).addScaledVector(dir, x).addScaledVector(side, h)
 }
 
-export function makeFighter(look = {}) {
-  const skin = new THREE.MeshStandardMaterial({ color: look.skin ?? '#5a3a26', roughness: 0.55, metalness: 0.05 })
-  const cordMat = new THREE.MeshStandardMaterial({ map: cordTexture(), roughness: 0.9 })
-  const cloth = new THREE.MeshStandardMaterial({ map: clothTexture(...(look.cloth ?? ['#e9e1cf', '#203a78', '#b23a2a'])), roughness: 0.95, side: THREE.DoubleSide })
-  const hair = new THREE.MeshStandardMaterial({ color: '#1b1410', roughness: 1 })
-  const leather = new THREE.MeshStandardMaterial({ color: '#4a2c17', roughness: 0.8 })
+// ---------- loading ----------
 
+let loading = null
+/** the six bodies, two skins and the falls; the first frame of the game does not wait for these */
+export function loadFighters() {
+  if (loading) return loading
+  const loader = new GLTFLoader()
+  loader.setDRACOLoader(new DRACOLoader()) // the decoder ships with three and is found by the bundler
+  const tex = new THREE.TextureLoader()
+  const skin = (n) =>
+    tex.loadAsync(`models/skin/${n}.webp`).then((t) => {
+      t.colorSpace = THREE.SRGBColorSpace
+      t.flipY = false
+      t.anisotropy = 4
+      return t
+    })
+  loading = Promise.all([
+    Promise.all(BODIES.map((n) => loader.loadAsync(`models/fighters/${n}.glb`))),
+    skin('young'),
+    skin('middleage'),
+    loader.loadAsync('models/anim/hurt-1.glb').catch(() => null),
+  ]).then(([models, young, middleage, hurt]) => ({
+    models: Object.fromEntries(BODIES.map((n, i) => [n, models[i].scene])),
+    skins: { young, middleage },
+    hurt,
+    fitted: new Map(),
+  }))
+  return loading
+}
+
+// a fall fitted to one body, made once and kept
+function move(A, body, name) {
+  if (!A.hurt) return null
+  const key = body + ':' + name
+  if (!A.fitted.has(key)) {
+    const raw = A.hurt.animations.find((a) => a.name === name)
+    A.fitted.set(key, raw ? retargetClip(raw, A.hurt.scene, A.models[body]) : null)
+  }
+  return A.fitted.get(key)
+}
+
+// ---------- posing helpers, all in world space ----------
+
+const _a = V()
+const _b = V()
+const _q = Q()
+const _pq = Q()
+function turnWorld(bone, q) {
+  bone.getWorldQuaternion(_q)
+  bone.parent.getWorldQuaternion(_pq)
+  bone.quaternion.copy(_pq.invert().multiply(q.clone().multiply(_q)))
+  bone.updateMatrixWorld(true)
+}
+/** turn `bone` so the line to `child` points along `dir` (blend w) */
+function aim(bone, child, dir, w = 1) {
+  bone.getWorldPosition(_a)
+  child.getWorldPosition(_b)
+  const cur = _b.sub(_a).normalize()
+  const q = Q().setFromUnitVectors(cur, dir.clone().normalize())
+  if (w < 1) q.slerp(Q(), 1 - w)
+  turnWorld(bone, q)
+}
+const at = (o) => o.getWorldPosition(V())
+
+// ---------- the fighter ----------
+
+export function makeFighter(look, A) {
+  const body = look.body ?? 'sani'
+  const model = skeletonClone(A.models[body])
   const group = new THREE.Group()
-  // a limb is a tapered cylinder laid between two joints, with a ball at each joint
-  const part = (r, mat, r2 = r) => {
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, 1, 16, 1), mat)
-    m.castShadow = true
-    group.add(m)
-    return m
+  const holder = new THREE.Group()
+  holder.add(model)
+  group.add(holder)
+  group.updateMatrixWorld(true)
+  const box = new THREE.Box3().setFromObject(model, true)
+  holder.scale.setScalar((look.height ?? 1.78) / (box.max.y - box.min.y))
+  group.updateMatrixWorld(true)
+
+  const skin = new THREE.MeshPhysicalMaterial({
+    map: A.skins[look.skin ?? 'young'],
+    color: look.tint ?? '#ffffff',
+    roughness: 0.5,
+    clearcoat: 0.3, // sweat
+    clearcoatRoughness: 0.4,
+    sheen: 0.35,
+    sheenColor: new THREE.Color('#ff9a70'),
+    sheenRoughness: 0.6,
+  })
+  model.traverse((o) => {
+    if (o.isMesh) {
+      o.material = skin
+      o.castShadow = true
+      o.receiveShadow = true
+      o.frustumCulled = false
+    }
+  })
+  const bone = {}
+  const rest = []
+  model.traverse((o) => {
+    if (!o.isBone) return
+    bone[o.name.replace(/^mixamorig:?/, '')] = o
+    rest.push([o, o.quaternion.clone(), o.position.clone()])
+  })
+  const B = bone
+
+  // eyes, where the eyeball helpers were
+  const white = new THREE.MeshStandardMaterial({ color: '#e8dfd2', roughness: 0.25 })
+  const iris = new THREE.MeshStandardMaterial({ color: '#1a0f08', roughness: 0.2 })
+  for (const n of ['eye_l', 'eye_r']) {
+    const e = model.getObjectByName(n)
+    if (!e) continue
+    const fwd = V(0, 0, 1).applyQuaternion(e.getWorldQuaternion(Q()).invert())
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.92, 16, 12), white)
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.46, 18), iris)
+    dot.position.copy(fwd).multiplyScalar(0.9)
+    dot.quaternion.setFromUnitVectors(V(0, 0, 1), fwd)
+    e.add(ball, dot)
   }
-  const layPart = (m, from, to) => {
+
+  // the bound arm: cord from elbow to wrist, and the fist wrapped into a hard ball
+  const cord = cordMaterial()
+  const cloth = new THREE.MeshStandardMaterial({ map: clothTexture(...(look.cloth ?? ['#e9e1cf', '#203a78', '#b23a2a'])), roughness: 0.95, side: THREE.DoubleSide })
+  const leather = new THREE.MeshStandardMaterial({ color: '#3d2412', roughness: 0.75 })
+  const lay = (mesh, from, to, parent) => {
     const d = to.clone().sub(from)
-    const len = Math.max(0.001, d.length())
-    m.position.copy(from).addScaledVector(d, 0.5)
-    m.quaternion.setFromUnitVectors(UP, d.normalize())
-    m.scale.set(1, len, 1)
+    mesh.position.copy(from).addScaledVector(d, 0.5)
+    mesh.quaternion.setFromUnitVectors(UP, d.clone().normalize())
+    mesh.castShadow = true
+    group.add(mesh)
+    group.updateMatrixWorld(true)
+    parent.attach(mesh)
   }
-
-  const ball = (r, mat, sx = 1, sy = 1, sz = 1) => {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(r, 24, 16), mat)
-    m.scale.set(sx, sy, sz)
-    m.castShadow = true
-    group.add(m)
-    return m
+  const elbowR = at(B.RightForeArm)
+  const wristR = at(B.RightHand)
+  const foreLen = elbowR.distanceTo(wristR)
+  lay(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.045, foreLen * 1.02, 18, 1, true), cord), elbowR.clone().lerp(wristR, 0.04), wristR.clone().lerp(elbowR, -0.03), B.RightForeArm)
+  const knuckle = at(B.RightHandMiddle1)
+  const fistAt = wristR.clone().lerp(knuckle, 0.75)
+  const fist = new THREE.Mesh(new THREE.SphereGeometry(0.058, 20, 14), cord)
+  fist.scale.set(1, 1.15, 0.95)
+  lay(fist, fistAt.clone().add(V(0, -0.01, 0)), fistAt.clone().add(V(0, 0.01, 0)), B.RightHand)
+  // charms in leather on a cord round the striking arm
+  const shR = at(B.RightArm)
+  const armMid = shR.clone().lerp(elbowR, 0.42)
+  const charmCord = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.006, 6, 20), leather)
+  lay(charmCord, armMid.clone(), armMid.clone().add(shR.clone().sub(elbowR).normalize().multiplyScalar(0.01)), B.RightArm)
+  charmCord.rotateX(Math.PI / 2)
+  for (let i = 0; i < 3; i++) {
+    const c = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.03, 0.02), leather)
+    const a = i * 2.1 + 0.8
+    c.position.copy(armMid).add(V(Math.cos(a) * 0.055, -0.005, Math.sin(a) * 0.055))
+    group.add(c)
+    group.updateMatrixWorld(true)
+    B.RightArm.attach(c)
   }
-
-  const chest = ball(0.2, skin, 1.05, 1.0, 0.68)
-  const belly = ball(0.16, skin, 1.0, 1.15, 0.78)
-  const head = ball(0.105, skin, 0.92, 1.12, 1.0)
-  const scalp = ball(0.107, hair, 0.93, 0.8, 1.0)
-  const neck = part(0.055, skin, 0.05)
-  const upperL = part(0.058, skin, 0.046)
-  const upperR = part(0.062, skin, 0.05)
-  const foreL = part(0.046, skin, 0.034)
-  const foreR = part(0.056, cordMat, 0.05) // the bound arm: cord from elbow to wrist
-  const handL = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.1, 0.03), skin)
-  const fingersL = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.085, 0.022), skin)
-  handL.castShadow = fingersL.castShadow = true
-  group.add(handL, fingersL)
-  const fistR = ball(0.058, cordMat, 1, 0.9, 1.05)
-  const joints = {
-    shL: ball(0.062, skin), shR: ball(0.066, skin), elL: ball(0.046, skin), elR: ball(0.052, cordMat),
-    knL: ball(0.062, skin), knR: ball(0.062, skin), wrL: ball(0.036, skin),
+  // the wrapper round the hips
+  const hips0 = at(B.Hips)
+  const thighL = at(B.LeftUpLeg)
+  const wide = Math.abs(thighL.x) + 0.075
+  const wrapGeo = new THREE.CylinderGeometry(wide, wide * 1.16, 0.25, 32, 4, true)
+  {
+    const p = wrapGeo.attributes.position
+    for (let i = 0; i < p.count; i++) {
+      const a = Math.atan2(p.getZ(i), p.getX(i))
+      const fold = 1 + Math.sin(a * 9) * 0.03 * (0.5 - p.getY(i) / 0.25)
+      p.setX(i, p.getX(i) * fold * 1.04)
+      p.setZ(i, p.getZ(i) * fold * 0.8)
+    }
+    wrapGeo.computeVertexNormals()
   }
-  const thighL = part(0.085, skin, 0.06)
-  const thighR = part(0.085, skin, 0.06)
-  const shinL = part(0.06, skin, 0.04)
-  const shinR = part(0.06, skin, 0.04)
-  const footL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, 0.24), skin)
-  const footR = footL.clone()
-  footL.castShadow = footR.castShadow = true
-  group.add(footL, footR)
-  // the wrapper round the hips, and a charm on a cord round the bound arm
-  const wrap = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.36, 28, 1, true), cloth)
+  const wrap = new THREE.Mesh(wrapGeo, cloth)
+  wrap.position.copy(hips0).add(V(0, -0.06, 0.0))
   wrap.castShadow = true
   group.add(wrap)
-  const knot = ball(0.045, cloth, 1.3, 0.8, 0.8)
-  const charm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.03), leather)
-  group.add(charm)
+  group.updateMatrixWorld(true)
+  B.Hips.attach(wrap)
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), cloth)
+  knot.scale.set(1.3, 0.8, 0.8)
+  knot.position.copy(hips0).add(V(0.06, 0.05, wide * 0.8))
+  group.add(knot)
+  group.updateMatrixWorld(true)
+  B.Hips.attach(knot)
+
+  // rest facts, in the group's own space (the group is never turned or scaled)
+  const restHips = at(B.Hips).sub(group.position)
+  const footRest = { L: at(B.LeftFoot), R: at(B.RightFoot) }
+  const toeDir = { L: at(B.LeftToeBase).sub(footRest.L).normalize(), R: at(B.RightToeBase).sub(footRest.R).normalize() }
+  const len = (a, b) => at(a).distanceTo(at(b))
+  const ARM = { L: [len(B.LeftArm, B.LeftForeArm), len(B.LeftForeArm, B.LeftHand)], R: [len(B.RightArm, B.RightForeArm), len(B.RightForeArm, B.RightHand)] }
+  const LEG = { L: [len(B.LeftUpLeg, B.LeftLeg), len(B.LeftLeg, B.LeftFoot)], R: [len(B.RightUpLeg, B.RightLeg), len(B.RightLeg, B.RightFoot)] }
+  const headRestQ = B.Head.getWorldQuaternion(Q())
+  const size = (look.height ?? 1.78) / 1.78
+
+  // the falls: knocked down, then up again. Each clip is read straight from its tracks at our own time
+  // (a mixer writes only values that change, and every frame here starts from the standing pose).
+  const sampler = (c) => {
+    if (!c) return null
+    const parts = []
+    for (const tr of c.tracks) {
+      const [node, prop] = tr.name.split('.')
+      const b = model.getObjectByName(node)
+      if (!b) continue
+      const n = tr.getValueSize()
+      const Interp = prop === 'quaternion' ? THREE.QuaternionLinearInterpolant : THREE.LinearInterpolant
+      parts.push({ b, quat: prop === 'quaternion', it: new Interp(tr.times, tr.values, n, new Float32Array(n)) })
+    }
+    return {
+      duration: c.duration,
+      at(t) {
+        for (const p of parts) {
+          const v = p.it.evaluate(Math.min(t, c.duration))
+          if (p.quat) p.b.quaternion.fromArray(v)
+          else p.b.position.fromArray(v)
+        }
+      },
+    }
+  }
+  const falls = { fall: sampler(move(A, body, 'knockedDown')), rise: sampler(move(A, body, 'gettingUp')) }
+  let clip = null // which fall is playing
+  let clipT = 0
+  let clipW = 0
+  const RISE = 1.4 // seconds to get up: the next round starts 1.6 s after the fall
 
   // pose: what the picture follows, eased toward `want` each frame
   const want = {
     crouch: 0.06,
     lean: 0.06,
     twist: 0.18,
-    lead: V(0.1, 1.45, 0.32), // open hand, left
-    spear: V(-0.17, 1.52, 0.02), // bound fist, right, held back by the ear
+    lead: V(0.1, 1.45, 0.32).multiplyScalar(size), // open hand, left
+    spear: V(-0.15, 1.5, 0.12).multiplyScalar(size), // bound fist, right, held back by the ear
     snap: V(), // where a blow pushes the head and chest
-    down: 0, // 0 standing, 1 knee and hand on the ground
+    down: 0, // 0 standing, 1 on the ground
     sway: 0,
   }
   const cur = { ...want, lead: want.lead.clone(), spear: want.spear.clone(), snap: V() }
-
-  const J = {}
+  const J = { head: V(), chest: V(), lead: V(), spear: V(), hips: V() }
   let t0 = 0
+  const toLocal = (p) => p.sub(group.position)
+  const toWorld = (p) => p.clone().add(group.position)
+  const saved = rest.map(() => [Q(), V()])
+
+  function standPose(t) {
+    for (const [b, q, p] of rest) {
+      b.quaternion.copy(q)
+      b.position.copy(p)
+    }
+    group.updateMatrixWorld(true)
+    const tw = cur.twist
+    const bob = Math.sin(t * 5.2) * 0.012
+    // hips: knees bent, a bob, a sway when the legs go
+    const hipW = toWorld(restHips.clone().add(V(cur.sway * 0.05, -0.07 * size - cur.crouch * 0.35 + bob, -0.02)))
+    B.Hips.position.copy(B.Hips.parent.worldToLocal(hipW))
+    B.Hips.updateMatrixWorld(true)
+    turnWorld(B.Hips, Q().setFromAxisAngle(UP, -0.4 * tw))
+    // the trunk: lean forward, turn the right shoulder back by `twist`, give to a blow
+    const snap = cur.snap
+    for (const n of ['Spine', 'Spine1', 'Spine2']) {
+      const q = Q().setFromEuler(new THREE.Euler(cur.lean * 0.26 - snap.z * 0.5, -0.2 * tw, snap.x * 0.4 - cur.sway * 0.04, 'YXZ'))
+      turnWorld(B[n], q)
+    }
+    // the head: looks at the other man, thrown back or aside by a blow
+    const eye = toWorld(V(0, 1.62, 3))
+    const headW = at(B.Head)
+    const now = B.Head.getWorldQuaternion(Q())
+    const fwd = V(0, 0, 1).applyQuaternion(now.clone().multiply(headRestQ.clone().invert()))
+    const look = Q().setFromUnitVectors(fwd, eye.sub(headW).normalize()).slerp(Q(), 0.3)
+    turnWorld(B.Head, look)
+    turnWorld(B.Neck, Q().setFromEuler(new THREE.Euler(snap.z * 2.2, 0, -snap.x * 2.2)))
+    // arms
+    for (const side of ['L', 'R']) {
+      const S = side === 'L' ? 'Left' : 'Right'
+      const target = toWorld(side === 'L' ? cur.lead : cur.spear)
+      const sh = at(B[S + 'Arm'])
+      // elbows drop: down and a little out for a hand held high, back for a hand held low
+      const high = Math.max(0, Math.min(1, (target.y - sh.y) / 0.15 + 0.5))
+      const pole = side === 'L' ? V(0.55, -1, -0.35) : V(-0.5, -0.25, -1).lerp(V(-0.4, -1, 0.35), high)
+      const elbow = bend(sh, target, ARM[side][0], ARM[side][1], pole.normalize())
+      aim(B[S + 'Arm'], B[S + 'ForeArm'], elbow.clone().sub(sh))
+      const el = at(B[S + 'ForeArm'])
+      aim(B[S + 'ForeArm'], B[S + 'Hand'], target.clone().sub(el))
+      const fore = at(B[S + 'Hand']).sub(el).normalize()
+      // the open hand stands up, palm out; the fist runs on from the forearm
+      if (side === 'L') aim(B.LeftHand, B.LeftHandMiddle1, fore.clone().lerp(UP, 0.6))
+      else aim(B.RightHand, B.RightHandMiddle1, fore)
+    }
+    // legs: feet planted in a stance, left foot forward
+    for (const side of ['L', 'R']) {
+      const S = side === 'L' ? 'Left' : 'Right'
+      const foot = toWorld(side === 'L' ? V(0.13, 0, 0.16) : V(-0.14, 0, -0.2)).add(V(0, footRest[side].y, 0))
+      const hip = at(B[S + 'UpLeg'])
+      const knee = bend(hip, foot, LEG[side][0], LEG[side][1], V(side === 'L' ? 0.15 : -0.15, 0, 1).normalize())
+      aim(B[S + 'UpLeg'], B[S + 'Leg'], knee.clone().sub(hip))
+      const kn = at(B[S + 'Leg'])
+      aim(B[S + 'Leg'], B[S + 'Foot'], foot.clone().sub(kn))
+      aim(B[S + 'Foot'], B[S + 'ToeBase'], toeDir[side].clone().applyAxisAngle(UP, side === 'L' ? -0.25 : -0.5))
+    }
+  }
 
   function update(dt, t) {
     t0 = t
     const k = (rate) => 1 - Math.exp(-rate * dt)
-    for (const key of ['crouch', 'lean', 'twist', 'down', 'sway']) cur[key] += (want[key] - cur[key]) * k(key === 'down' ? 5 : 10)
+    for (const key of ['crouch', 'lean', 'twist', 'sway']) cur[key] += (want[key] - cur[key]) * k(10)
     cur.lead.lerp(want.lead, k(18))
     cur.spear.lerp(want.spear, k(want.fast ? 40 : 14))
     cur.snap.lerp(want.snap, k(12))
     want.snap.multiplyScalar(Math.exp(-6 * dt))
 
-    const bob = Math.sin(t * 5.2) * 0.012 * (1 - cur.down)
-    const down = cur.down
-    // feet: left foot forward
-    const fL = V(0.16, 0, 0.18 - down * 0.05)
-    const fR = V(-0.17, 0, -0.2)
-    const hipY = 0.96 - cur.crouch * 0.4 + bob - down * 0.5
-    const hips = V(cur.sway * 0.05 + down * 0.05, hipY, -0.02 + down * 0.05)
-    const lean = cur.lean + down * 0.35
-    const tw = cur.twist
-    const ct = Math.cos(tw)
-    const st = Math.sin(tw)
-    const rot = (v) => V(v.x * ct + v.z * st, v.y, -v.x * st + v.z * ct)
-    const chestC = hips.clone().add(V(0, 0.4, lean * 0.3)).add(cur.snap.clone().multiplyScalar(0.5))
-    const neckB = chestC.clone().add(V(0, 0.2, lean * 0.08)).add(cur.snap.clone().multiplyScalar(0.3))
-    const headC = neckB.clone().add(V(0, 0.15, 0.02)).add(cur.snap)
-    const shL = chestC.clone().add(rot(V(0.21, 0.1, 0)))
-    const shR = chestC.clone().add(rot(V(-0.21, 0.1, 0)))
+    // falls: knocked down when `down` comes, up again when it goes
+    if (want.down && clip !== 'fall' && falls.fall) {
+      clip = 'fall'
+      clipT = 0
+    } else if (!want.down && clip === 'fall') {
+      clip = falls.rise ? 'rise' : null
+      clipT = 0
+    }
+    const rate = clip === 'rise' ? falls.rise.duration / RISE : 1
+    clipT += dt * rate
+    if (clip === 'rise' && clipT >= falls.rise.duration) clip = null
+    clipW += ((clip ? 1 : 0) - clipW) * k(clip ? 14 : 6)
 
-    // hands: when down, the right hand goes to the ground
-    const hL = cur.lead.clone()
-    const hR = cur.spear.clone().lerp(V(-0.3, 0.04, 0.45), down)
-    const eL = bend(shL, hL, ARM[0], ARM[1], V(0.6, -1, -0.3).normalize())
-    const eR = bend(shR, hR, ARM[0], ARM[1], V(-0.6, -1, -0.4).normalize())
-    // legs: in a fall the right knee goes down
-    const kneeTarget = V(-0.15, 0.05, 0.25)
-    const fR2 = fR.clone().lerp(V(-0.15, 0.05, -0.25), down)
-    const kL = bend(V(0.1, hipY, hips.z).add(V(hips.x, 0, 0)), fL, LEG[0], LEG[1], V(0.1, 0, 1).normalize())
-    const hipR = V(-0.1 + hips.x, hipY, hips.z)
-    let kR = bend(hipR, fR2, LEG[0], LEG[1], V(-0.1, 0, 1).normalize())
-    if (down > 0.01) kR = kR.lerp(kneeTarget, down)
+    standPose(t)
+    if (clipW > 0.001 && (clip || falls.rise)) {
+      rest.forEach(([b], i) => {
+        saved[i][0].copy(b.quaternion)
+        saved[i][1].copy(b.position)
+      })
+      ;(clip ? falls[clip] : falls.rise).at(clip ? clipT : falls.rise.duration)
+      rest.forEach(([b], i) => {
+        _q.copy(b.quaternion)
+        b.quaternion.copy(saved[i][0]).slerp(_q, clipW)
+        _a.copy(b.position)
+        b.position.copy(saved[i][1]).lerp(_a, clipW)
+      })
+      group.updateMatrixWorld(true)
+    }
 
-    chest.position.copy(chestC)
-    chest.rotation.set(-lean * 0.6, tw, 0)
-    belly.position.copy(hips.clone().lerp(chestC, 0.45))
-    belly.rotation.set(-lean * 0.4, tw * 0.5, 0)
-    wrap.position.copy(hips).add(V(0, -0.04, 0))
-    wrap.rotation.set(-lean * 0.2, tw * 0.3, 0)
-    knot.position.copy(hips).add(rot(V(0.04, 0.12, 0.2)))
-    layPart(neck, chestC.clone().add(V(0, 0.12, 0)), headC.clone().add(V(0, -0.06, 0)))
-    head.position.copy(headC)
-    head.rotation.set(-cur.snap.z * 2 - lean * 0.3, tw * 0.6, cur.snap.x * 2)
-    scalp.position.copy(headC).add(V(0, 0.035, -0.01))
-    scalp.rotation.copy(head.rotation)
-
-    layPart(upperL, shL, eL)
-    layPart(foreL, eL, hL)
-    layPart(upperR, shR, eR)
-    layPart(foreR, eR, hR)
-    // open hand: palm faces where it is pushing (forward), fingers up
-    handL.position.copy(hL)
-    const pointing = hL.clone().sub(eL).normalize()
-    handL.quaternion.setFromUnitVectors(UP, pointing.clone().lerp(UP, 0.6).normalize())
-    fingersL.position.copy(hL).addScaledVector(pointing.clone().lerp(UP, 0.6).normalize(), 0.085)
-    fingersL.quaternion.copy(handL.quaternion)
-    fistR.position.copy(hR)
-    joints.shL.position.copy(shL)
-    joints.shR.position.copy(shR)
-    joints.elL.position.copy(eL)
-    joints.elR.position.copy(eR)
-    joints.wrL.position.copy(hL.clone().lerp(eL, 0.12))
-    charm.position.copy(eR.clone().lerp(shR, 0.35))
-    charm.quaternion.copy(upperR.quaternion)
-
-    layPart(thighL, V(0.1 + hips.x, hipY, hips.z), kL)
-    layPart(shinL, kL, fL)
-    layPart(thighR, hipR, kR)
-    layPart(shinR, kR, fR2)
-    joints.knL.position.copy(kL)
-    joints.knR.position.copy(kR)
-    footL.position.copy(fL).add(V(0, 0.025, 0.05))
-    footR.position.copy(fR2).add(V(0, 0.025, 0.05))
-
-    J.head = headC
-    J.chest = chestC
-    J.lead = hL
-    J.spear = hR
-    J.hips = hips
+    toLocal(J.head.copy(at(B.Head)).add(V(0, 0.08, 0)))
+    toLocal(J.chest.copy(at(B.Spine2)))
+    toLocal(J.lead.copy(at(B.LeftHand)))
+    toLocal(J.spear.copy(at(B.RightHand)))
+    toLocal(J.hips.copy(at(B.Hips)))
   }
 
-  return { group, want, cur, joints: J, update, time: () => t0, materials: { skin, cord: cordMat, cloth }, fist: fistR }
+  return { group, want, cur, joints: J, update, time: () => t0, size, materials: { skin, cord, cloth }, fist, bones: B, clipState: () => [clip, clipT, clipW] }
 }
