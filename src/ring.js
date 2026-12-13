@@ -76,7 +76,7 @@ export function buildRing(scene) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(80, 32, 16), skyMaterial())
   scene.add(sky)
 
-  scene.add(new THREE.HemisphereLight('#ffd9b0', '#7a5434', 0.9))
+  scene.add(new THREE.HemisphereLight('#ffd9b0', '#8a5c38', 1.1))
   const sun = new THREE.DirectionalLight('#ffc78e', 2.6)
   sun.position.set(-9, 5.5, -11)
   sun.castShadow = true
@@ -89,7 +89,7 @@ export function buildRing(scene) {
   sun.shadow.bias = -0.0004
   sun.shadow.normalBias = 0.02
   scene.add(sun)
-  const fill = new THREE.DirectionalLight('#9fb4e8', 0.45)
+  const fill = new THREE.DirectionalLight('#f3d6bc', 0.75) // the glow off the sand and the sky behind the player
   fill.position.set(6, 4, 8)
   scene.add(fill)
 
@@ -199,7 +199,7 @@ export function buildRing(scene) {
 
   function update(t, dt, beat) {
     roar = Math.max(0, roar - dt * 0.6)
-    spots.forEach((p, i) => {
+    if (crowd.visible) spots.forEach((p, i) => {
       const jump = Math.max(0, Math.sin(t * p.sp + p.ph)) * (0.025 + roar * 0.12)
       pos.set(Math.cos(p.a) * p.rad, jump, Math.sin(p.a) * p.rad)
       q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), -p.a - Math.PI / 2 + Math.sin(t * 0.7 + p.ph) * 0.15)
@@ -216,5 +216,5 @@ export function buildRing(scene) {
     for (const d of drummers) d.stick.rotation.x = -0.4 + Math.max(0, Math.sin(beat * Math.PI * 2 + d.i)) * 0.9
   }
 
-  return { update, cheer: (n = 1) => (roar = Math.min(1, roar + n)), RING }
+  return { update, cheer: (n = 1) => (roar = Math.min(1, roar + n)), RING, cones: [crowd, heads] }
 }

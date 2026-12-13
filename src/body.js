@@ -82,12 +82,21 @@ export function bend(root, end, a, b, pole, out = V()) {
 
 // ---------- loading ----------
 
+let gltf = null
+/** one loader for every model; Draco's decoder ships with three and is found by the bundler */
+export function gltfLoader() {
+  if (!gltf) {
+    gltf = new GLTFLoader()
+    gltf.setDRACOLoader(new DRACOLoader())
+  }
+  return gltf
+}
+
 let loading = null
 /** the six bodies, two skins and the falls; the first frame of the game does not wait for these */
 export function loadFighters() {
   if (loading) return loading
-  const loader = new GLTFLoader()
-  loader.setDRACOLoader(new DRACOLoader()) // the decoder ships with three and is found by the bundler
+  const loader = gltfLoader()
   const tex = new THREE.TextureLoader()
   const skin = (n) =>
     tex.loadAsync(`models/skin/${n}.webp`).then((t) => {

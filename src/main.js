@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { buildRing } from './ring.js'
+import { buildCrowd } from './crowd.js'
 import { loadFighters, makeFighter, cordMaterial } from './body.js'
 import * as sound from './sound.js'
 import { newBout, update as tick, moveHand, press, release, step, aimOf, ZONES, STYLES, LADDER } from './fight.js'
@@ -114,10 +115,16 @@ function meet(i) {
   glint.emissiveIntensity = 0
   them.fist.material = glint
 }
+let crowd = null
+function cheer(n) {
+  ring.cheer(n)
+  crowd?.cheer(n)
+}
 loadFighters().then((a) => {
   A = a
   meet(index)
   $('go').disabled = false
+  crowd = buildCrowd(scene, ring.RING, ring.cones) // after the fighter: he matters more
 })
 
 // ---------- the player's own hands, seen from behind the eyes ----------
@@ -263,13 +270,13 @@ function react(e) {
       w.lean = 0.3
       w.snap.set(0, -0.02, -0.04)
     } else w.snap.set(e.target === 'hook' ? -0.1 : 0.02, 0.01, -back)
-    ring.cheer(e.counter ? 0.7 : 0.3)
+    cheer(e.counter ? 0.7 : 0.3)
     if (e.counter) say('Counter!', 0.9)
   }
   if (e.kind === 'hit' && e.who === 'them') {
     shake = e.target === 'body' ? 0.5 : 0.9
     flash = e.target === 'body' ? 0.45 : 0.75
-    ring.cheer(0.3)
+    cheer(0.3)
   }
   if (e.kind === 'parry' && e.who === 'you') {
     handKick = 1
@@ -280,7 +287,7 @@ function react(e) {
   if (e.kind === 'winded') say('Out of breath', 0.7)
   if (e.kind === 'fight') say(`Round ${e.round}`, 1.1)
   if (e.kind === 'round') {
-    ring.cheer(1)
+    cheer(1)
     const who = e.winner === 'you' ? 'You take' : 'He takes'
     say(e.how === 'down' ? `Down! ${who} the round` : `Time. ${who} the round`, 2.6)
   }
@@ -456,6 +463,7 @@ function frame(now) {
   sound.setHeat(1 - Math.min(bout.you.footing, bout.them.footing))
   beat = sound.beatPhase()
   ring.update(t, dt, beat)
+  crowd?.update(t, dt)
   const p = bout.them.punch
   if (glint) glint.emissiveIntensity = p && p.stage === 'wind' ? Math.min(1, p.t / p.wind) * 0.9 : Math.max(0, glint.emissiveIntensity - dt * 4)
 
@@ -477,4 +485,4 @@ function frame(now) {
 }
 requestAnimationFrame(frame)
 
-if (import.meta.env.DEV) Object.assign(window, { bout: () => bout, fighter: () => them, camera, scene })
+if (import.meta.env.DEV) Object.assign(window, { bout: () => bout, fighter: () => them, camera, scene, renderer })
