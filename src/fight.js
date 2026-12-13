@@ -72,8 +72,8 @@ export const STYLES = {
   steady: { wind: 0.75, react: 0.6, guardSkill: 0.5, reflex: 0.15, read: 0.25, punish: 0.2, feint: 0, combo: 0, rest: 1.7, body: 0.3, hook: 0.1, range: 1.15, counter: 0.25, recover: 0.85, power: 1 },
   body: { wind: 0.6, react: 0.55, guardSkill: 0.55, reflex: 0.25, read: 0.35, punish: 0.35, feint: 0, combo: 0.15, rest: 1.3, body: 0.6, hook: 0.1, range: 1.1, counter: 0.35, recover: 0.75, power: 1.1 },
   rush: { wind: 0.46, react: 0.7, guardSkill: 0.35, reflex: 0.15, read: 0.3, punish: 0.4, feint: 0, combo: 0.35, rest: 0.75, body: 0.3, hook: 0.2, range: 1.0, counter: 0.35, recover: 0.7, power: 0.95 },
-  wall: { wind: 0.5, react: 0.35, guardSkill: 0.8, reflex: 0.45, read: 0.4, punish: 0.35, feint: 0, combo: 0.1, rest: 2.0, body: 0.3, hook: 0.2, range: 1.2, counter: 0.7, recover: 0.62, power: 1.2 },
-  trick: { wind: 0.48, react: 0.5, guardSkill: 0.6, reflex: 0.35, read: 0.5, punish: 0.5, feint: 0.4, combo: 0.3, rest: 1.0, body: 0.3, hook: 0.3, range: 1.15, counter: 0.5, recover: 0.62, power: 1.1 },
+  wall: { wind: 0.5, react: 0.35, guardSkill: 0.8, reflex: 0.45, read: 0.4, punish: 0.35, feint: 0, combo: 0.1, rest: 2.0, body: 0.3, hook: 0.2, range: 1.2, counter: 0.7, recover: 0.66, power: 1.2 },
+  trick: { wind: 0.48, react: 0.5, guardSkill: 0.6, reflex: 0.35, read: 0.5, punish: 0.5, feint: 0.4, combo: 0.3, rest: 1.0, body: 0.3, hook: 0.3, range: 1.15, counter: 0.5, recover: 0.66, power: 1.1 },
   champion: { wind: 0.4, react: 0.32, guardSkill: 0.75, reflex: 0.42, read: 0.6, punish: 0.5, feint: 0.25, combo: 0.4, rest: 0.95, body: 0.35, hook: 0.25, range: 1.12, counter: 0.75, recover: 0.56, power: 1.25 },
 }
 
