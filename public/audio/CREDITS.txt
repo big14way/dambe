@@ -1,0 +1,7 @@
+Sound in Dambe
+
+Everything is made in code with the Web Audio API (src/sound.js), except:
+
+punch.mp3   Face Being Punched 2 by elynch0901, https://freesound.org/s/464491/
+            Creative Commons 0 (public domain). Trimmed and loudness-normalised by the author for an earlier game;
+            Dambe plays it from the blow onward, pitched by where the punch lands, over a short made-in-code thump.

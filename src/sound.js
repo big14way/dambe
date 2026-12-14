@@ -1,4 +1,4 @@
-// Every sound is made here with the Web Audio API; there are no audio files.
+// Every sound is made here with the Web Audio API, except one recorded punch (public/audio/CREDITS.txt).
 // The drums follow the bout: steady while both men stand, busier when one is hurt.
 
 let audio = null
@@ -32,8 +32,22 @@ function ctx() {
   return audio
 }
 
+let punchBuf = null
+function loadPunch() {
+  fetch('audio/punch.mp3')
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+    .then((b) => audio.decodeAudioData(b))
+    .then((buf) => (punchBuf = buf))
+    .catch(() => {}) // without it the made-in-code hit plays alone
+}
+const PUNCH_AT = 0.345 // seconds into the recording where the blow lands
+
 export function start() {
   ctx()
+  if (!punchBuf && !loadPunch.started) {
+    loadPunch.started = true
+    loadPunch()
+  }
   if (!crowdGain) crowdBed()
   playing = true
 }
@@ -96,9 +110,26 @@ function tone({ at = 0, freq = 100, to = null, len = 0.2, gain = 0.5, type = 'si
 
 // ---------- the fight ----------
 
+function recorded(rate, gain) {
+  const a = ctx()
+  const src = a.createBufferSource()
+  src.buffer = punchBuf
+  src.playbackRate.value = rate * (0.95 + Math.random() * 0.1)
+  const g = a.createGain()
+  g.gain.value = gain
+  src.connect(g).connect(master)
+  src.start(a.currentTime, PUNCH_AT, 0.45)
+}
+
 export function hit(where, big) {
   if (!audio) return
   const k = big ? 1.5 : 1
+  if (punchBuf) {
+    // the recording carries the slap of it; a short low thump under it carries the weight
+    recorded(where === 'body' ? 0.78 : where === 'hook' ? 0.92 : 1.05, (where === 'body' ? 0.8 : 0.9) * (big ? 1.25 : 1))
+    tone({ freq: where === 'body' ? 85 : 120, to: 45, len: 0.18, gain: 0.45 * k })
+    return
+  }
   if (where === 'body') {
     tone({ freq: 95, to: 45, len: 0.22, gain: 0.7 * k })
     burst({ len: 0.12, from: 900, to: 200, gain: 0.5 * k })

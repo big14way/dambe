@@ -43,8 +43,8 @@ Not done: it has not been deployed or published on OpenGame, so the leaderboard,
 | Draws its first frame without its server | Everything loads from the game's own folder; it calls no other site. |
 | Desktop, fully playable with mouse and keyboard | Mouse to guard and strike, keys to step and mute. |
 | Free, no crypto, no ads or tracking | None of these are in the game. |
-| "Reusable assets, libraries, tools and general-purpose frameworks are permitted, but pre-existing game-specific gameplay, levels and substantial completed game systems are not." | The crowd's bodies, two skin textures and the borrowed moves (falls, idle, talking, dancing) are assets the author made or collected for an earlier game, listed in `public/models/CREDITS.txt`. One general utility came with them: `src/retarget.js`, which fits a move made for one skeleton onto another. The fighters and the player's arms were generated for this game by `tools/make-fighters.py`. The fight rules, the opponents, the posing, the ring, the crowd's behaviour and the sound were written for the jam, starting with the first commit on 14 December 2026. |
-| Every asset yours or licensed | MakeHuman (CC0), Quaternius' Universal Animation Library (CC0) and Mixamo moves (Mixamo's terms for games), each listed in `public/models/CREDITS.txt`. Sound is made in code. Libraries: three.js (MIT), the Draco decoder (Apache 2.0) and the OpenGame SDK (Apache 2.0); notices ship in `licenses.txt`. |
+| "Reusable assets, libraries, tools and general-purpose frameworks are permitted, but pre-existing game-specific gameplay, levels and substantial completed game systems are not." | The crowd's bodies, two skin textures, the borrowed moves (falls, idle, talking, dancing) and one recorded punch are assets the author made or collected for an earlier game, listed in `public/models/CREDITS.txt` and `public/audio/CREDITS.txt`. One general utility came with them: `src/retarget.js`, which fits a move made for one skeleton onto another. The fighters and the player's arms were generated for this game by `tools/make-fighters.py`. The fight rules, the opponents, the posing, the ring, the crowd's behaviour and the sound were written for the jam, starting with the first commit on 14 December 2026. |
+| Every asset yours or licensed | MakeHuman (CC0), Quaternius' Universal Animation Library (CC0) and Mixamo moves (Mixamo's terms for games), each listed in `public/models/CREDITS.txt`. Sound is made in code, except one recorded punch from Freesound (CC0), credited in `public/audio/CREDITS.txt`. Libraries: three.js (MIT), the Draco decoder (Apache 2.0) and the OpenGame SDK (Apache 2.0); notices ship in `licenses.txt`. |
 | AI tools declared | Entered with Claude named as the model used; see the last line of this file. |
 
 ## Run it
@@ -67,7 +67,7 @@ Making the fighters again needs Blender 5.2 with the MPFB 2 add-on:
 - `src/fight.js`: the rules and the opponents' minds, with no drawing in it, so it can be tested and played by a script.
 - `src/body.js`: a fighter is a MakeHuman body on a Mixamo skeleton, posed bone by bone every frame from what the rules say he is doing (guard, wind-up, punch, flinch), with two-bone reaching for the arms and legs. Falls and getting up are Mixamo moves blended in on top.
 - `src/crowd.js`: the crowd and the drummers; clothes are dyed in the shader, and moves are fitted to each body with `src/retarget.js`.
-- `src/ring.js`, `src/sound.js`: the ground, the light, and sound synthesised with Web Audio, including the drums.
+- `src/ring.js`, `src/sound.js`: the ground, the light, and sound synthesised with Web Audio, including the drums; a landed punch layers the one recording over a made-in-code thump.
 - `src/platform.js`, `src/feats.js`: the link to the OpenGame page and the achievements.
 
 Built with [Three.js](https://threejs.org) and [Vite](https://vite.dev). Code written with Claude (Anthropic).
