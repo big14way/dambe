@@ -90,11 +90,80 @@ test('a held button throws a heavy punch that hurts more and costs more breath',
   assert.ok(Math.abs(b.them.footing - (1 - 0.14 * 1.7)) < 1e-9)
 })
 
-test('out of breath, the fist will not go', () => {
+test('out of breath, the fist will not go, and the swing leaves you open', () => {
   const b = started(); hold(b)
   b.you.breath = 0.05
   press(b); release(b)
   assert.equal(b.you.punch, null)
+  assert.ok(b.you.open > 0)
+})
+
+test('a punch thrown short of breath lands softer', () => {
+  const hurtWith = (breath) => {
+    const b = started(); hold(b)
+    b.them.guard = 'hook'
+    moveHand(b, 0, 0.3); run(b, 0.2)
+    b.you.breath = breath
+    press(b); release(b)
+    run(b, 0.4)
+    return 1 - b.them.footing
+  }
+  assert.ok(Math.abs(hurtWith(1) - 0.14) < 1e-9)
+  assert.ok(hurtWith(0.2) < 0.14 * 0.8)
+})
+
+test('covering up, he turns aside punches to the head but not to the body', () => {
+  const b = started(); hold(b)
+  b.them.guard = 'hook'
+  b.them.cover = 5
+  moveHand(b, 0, 0.3); run(b, 0.2)
+  b.them.cover = 5
+  press(b); release(b)
+  assert.ok(run(b, 0.3).find((e) => e.kind === 'parry' && e.who === 'them'))
+  run(b, 1)
+  b.them.cover = 5
+  b.them.punch = null
+  moveHand(b, ZONES.body.x, ZONES.body.y); run(b, 0.3)
+  b.them.cover = 5
+  press(b); release(b)
+  assert.ok(run(b, 0.3).find((e) => e.kind === 'hit' && e.who === 'you' && e.target === 'body'))
+  assert.equal(b.them.cover, 0, 'a blow to the body breaks the cover')
+})
+
+test('punch after punch makes a guarding man cover up', () => {
+  let covered = 0
+  for (let seed = 1; seed <= 20; seed++) {
+    const b = newBout({ ...idle, guardSkill: 1 }, seed)
+    run(b, 1.7)
+    b.dist = 1.1
+    b.them.rest = 1e9 // he does not throw first
+    hold(b)
+    const ev = []
+    for (let k = 0; k < 4; k++) {
+      press(b); release(b)
+      ev.push(...b.events)
+      ev.push(...run(b, 0.6))
+    }
+    if (ev.some((e) => e.kind === 'cover')) covered++
+  }
+  assert.ok(covered >= 17, `covered in ${covered} of 20`)
+})
+
+test('a light punch late in his draw does not stop his punch; a heavy one does', () => {
+  const late = (heavy) => {
+    const b = started(); hold(b)
+    b.them.guard = 'hook'
+    moveHand(b, 0, 0.3); run(b, 0.2)
+    theyThrow(b, 'body', 3)
+    run(b, 1.5) // well into his draw
+    press(b)
+    if (heavy) run(b, 0.45)
+    release(b)
+    run(b, heavy ? 0.6 : 0.35)
+    return b.them.punch
+  }
+  assert.ok(late(false), 'still coming')
+  assert.equal(late(true), null)
 })
 
 test('a fighter who loses all footing goes down and loses the round; two rounds win the bout', () => {

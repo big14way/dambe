@@ -310,8 +310,9 @@ function say(text, secs = 1.4) {
 
 // a few words for someone who has never fought: shown in the first bouts only
 let hints = 0
-function hint(text) {
-  if (save.beaten.length > 0 || hints > 5) return
+let coverSeen = false
+function hint(text, always = false) {
+  if (!always && (save.beaten.length > 0 || hints > 5)) return
   hints++
   $('hint').textContent = text
   $('hint').classList.add('show')
@@ -329,6 +330,10 @@ function react(e) {
   if (e.kind === 'parry' && e.who === 'you') hint('Turned aside. He is open: click now to strike back.')
   if (e.kind === 'hit' && e.who === 'them' && !e.counter) hint(e.target === 'body' ? 'Fist low by his hip means the body. Drop your hand.' : e.target === 'hook' ? 'Fist out wide means a hook. Move your hand to the left.' : 'Fist back by his ear means the head. Keep your hand up.')
   if (e.kind === 'parry' && e.who === 'them') hint('He guarded that. Point your hand where his guard is not.')
+  if (e.kind === 'cover' && !coverSeen) {
+    coverSeen = true
+    hint('Punch after punch and he covers his head, then answers. Go to the body, or wait for him to open.', true)
+  }
   if (e.kind === 'throw') sound.whoosh(e.heavy)
   if (e.kind === 'hit') sound.hit(e.target, e.counter || e.heavy)
   if (e.kind === 'parry') sound.parry()
@@ -465,17 +470,19 @@ function poseThem(dt) {
   const w = them.want
   const local = (p) => them.group.worldToLocal(p.clone())
   const S = (x, y, z) => V(x, y, z).multiplyScalar(them.size)
-  w.crouch += (0.06 + (1 - s.footing) * 0.08 - w.crouch) * Math.min(1, dt * 3)
-  w.lean += (0.06 - w.lean) * Math.min(1, dt * 3)
+  // covering up against a flurry: lower, leaning in, both hands up by the face
+  const cover = s.cover > 0 ? 1 : 0
+  w.crouch += (0.06 + (1 - s.footing) * 0.08 + cover * 0.08 - w.crouch) * Math.min(1, dt * (cover ? 10 : 3))
+  w.lean += (0.06 + cover * 0.1 - w.lean) * Math.min(1, dt * (cover ? 10 : 3))
   w.sway = s.footing < 0.35 ? Math.sin(b.t * 3) * (0.35 - s.footing) * 3 : 0
   w.down = s.down ? 1 : 0
   // the open hand guards what it was told to
   const guard = { head: S(0.1, 1.56, 0.34), body: S(0.04, 1.12, 0.34), hook: S(0.24, 1.6, 0.24) }[s.guard]
-  w.lead.copy(s.open > 0 ? S(0.18, 1.2, 0.25) : guard)
+  w.lead.copy(s.open > 0 ? S(0.18, 1.2, 0.25) : cover ? S(0.03, 1.6, 0.3) : guard)
   w.twist = 0.18
   w.fast = false
   const p = s.punch
-  if (!p) w.spear.copy(S(-0.15, 1.5, 0.12))
+  if (!p) w.spear.copy(cover ? S(-0.08, 1.58, 0.2) : S(-0.15, 1.5, 0.12))
   else if (p.stage === 'wind') {
     // three different draws, so a watching fighter can tell them apart:
     // straight back by the ear for the head, wide out to the side for the hook, down by the hip for the body

@@ -1,5 +1,6 @@
 // How hard is each man on the ladder? A scripted player with a human reaction time fights 60 bouts
 // against each of them, at three speeds, through the same rules the game uses (src/fight.js).
+// The last two rows are a player who only clicks at random, fast and faster.
 // Run: npm run balance            (no charm)
 //      npm run balance -- iron    (wearing a charm: hawk, iron, wind, bull or shield)
 import { newBout, update, moveHand, press, release, ZONES, STYLES, LADDER, rng } from '../src/fight.js'
@@ -75,6 +76,26 @@ export function playBout(style, seed, skill, charm = null) {
   return b.winner
 }
 
+/** a player who never defends: steps in and clicks at random places, about every `every` seconds */
+export function mashBout(style, seed, every = 0.35, charm = null) {
+  const r = rng(seed * 31 + 5)
+  const b = newBout(STYLES[style], seed, charm)
+  const dt = 1 / 60
+  let next = 0
+  for (let t = 0; t < 900 && b.phase !== 'over'; t += dt) {
+    update(b, dt)
+    if (b.phase !== 'fight') continue
+    b.you.move = b.dist > 1.2 ? 1 : 0
+    if (t >= next) {
+      moveHand(b, r() * 2 - 1, r() * 2 - 1)
+      press(b)
+      release(b)
+      next = t + every * (0.6 + r() * 0.8)
+    }
+  }
+  return b.winner
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const charm = process.argv[2] ?? null
   if (charm) console.log(`wearing the ${charm} charm`)
@@ -85,5 +106,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       return `${m.name} ${Math.round((won / 60) * 100)}%`
     })
     console.log(`${name.padEnd(5)} (${skill.react} s)`, row.join('  '))
+  }
+  for (const every of [0.2, 0.35]) {
+    const row = LADDER.map((m) => {
+      let won = 0
+      for (let seed = 1; seed <= 60; seed++) if (mashBout(m.style, seed, every, charm) === 'you') won++
+      return `${m.name} ${Math.round((won / 60) * 100)}%`
+    })
+    console.log(`mash  (${every} s)`, row.join('  '))
   }
 }

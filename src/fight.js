@@ -31,11 +31,17 @@ const PLAYER_PUNCH = {
 }
 const BACK = 0.3 // drawing the fist back after a punch
 const HEAVY_HOLD = 0.4 // seconds the button is held for a heavy punch
-const COST = 0.14
+const COST = 0.16
 const HEAVY_COST = 0.28
 const BREATH_BACK = 0.3 // per second
 const FOOTING_BACK = 0.025 // per second, once a fighter has not been hit for a while
 const CALM = 2
+const FRESH = 0.5 // breath needed for a punch at full strength
+const TIRED = 0.5 // strength of a punch thrown with no breath to spare
+const WINDED_OPEN = 0.4 // seconds you are open after swinging with no breath
+const FLURRY = 2 // punches piling up faster than they fade make him cover up
+const FLURRY_FADE = 0.8 // per second
+const COVER = 0.9 // seconds he keeps his head tucked behind his hand
 
 export function rng(seed = 1) {
   let s = seed >>> 0 || 1
@@ -73,7 +79,7 @@ export const CHARMS = {
 export const charmMods = (charm) => ({ ...PLAIN, ...(CHARMS[charm]?.mods ?? {}) })
 
 function fighter() {
-  return { footing: 1, breath: 1, punch: null, open: 0, sinceHit: 9, down: false, rounds: 0, landed: 0, taken: 0 }
+  return { footing: 1, breath: 1, punch: null, open: 0, sinceHit: 9, down: false, rounds: 0, landed: 0, taken: 0, flurry: 0, cover: 0 }
 }
 
 // A style is how one opponent fights. All times are in seconds.
@@ -136,19 +142,31 @@ export function release(b) {
   const heavy = y.hold >= HEAVY_HOLD
   const cost = heavy ? y.mods.heavyCost : COST * y.mods.cost
   if (y.breath < cost) {
+    // a swing on empty lungs: the arm sags and he may step in
+    y.open = Math.max(y.open, WINDED_OPEN)
+    b.them.answer = b.rand() < b.style.counter
     b.events.push({ kind: 'winded', who: 'you' })
     return
   }
+  const tired = Math.min(1, y.breath / FRESH) // a punch thrown short of breath lands softer
   y.breath -= cost
   const target = aimOf(y.hand.x, y.hand.y)
   const p = PLAYER_PUNCH[target]
-  y.punch = { target, heavy, stage: 'wind', t: 0, wind: p.wind * (heavy ? y.mods.heavyWind : 1), go: p.go, feint: false }
+  y.punch = { target, heavy, stage: 'wind', t: 0, wind: p.wind * (heavy ? y.mods.heavyWind : 1), go: p.go, feint: false, strength: TIRED + (1 - TIRED) * tired }
   // the other man may see it coming and get his hand there: likelier for a slow heavy punch
   if (b.them.open <= 0 && !b.them.punch && b.rand() < b.style.reflex * (heavy ? 1.6 : 1)) {
     b.them.guardNext = target
     b.them.guardAt = b.t + 0.06
   }
   b.events.push({ kind: 'throw', who: 'you', target, heavy })
+  // punch after punch: he tucks his head behind his hand and waits for one to be turned aside; the body is left
+  y.flurry += 1
+  const t = b.them
+  if (y.flurry >= FLURRY && t.cover <= 0 && !t.punch && t.open <= 0 && b.rand() < Math.min(0.95, b.style.guardSkill + 0.25)) {
+    t.cover = COVER
+    t.guardNext = null
+    b.events.push({ kind: 'cover', who: 'them' })
+  }
 }
 export function step(b, dir) {
   b.you.move = Math.max(-1, Math.min(1, dir))
@@ -183,6 +201,8 @@ export function update(b, dt) {
   if (b.phase === 'over') return b
 
   b.clock -= dt
+  you.flurry = Math.max(0, you.flurry - FLURRY_FADE * dt)
+  them.cover = Math.max(0, them.cover - dt)
   for (const f of [you, them]) {
     f.open = Math.max(0, f.open - dt)
     f.sinceHit += dt
@@ -237,26 +257,38 @@ function land(b, a, d, who, p) {
   }
   let parried
   if (who === 'them') parried = d.open <= 0 && covers(b.you.hand, p.target, b.you.mods.parry)
-  else parried = d.open <= 0 && d.guard === p.target
+  else parried = d.open <= 0 && (d.cover > 0 ? p.target !== 'body' : d.guard === p.target)
   if (parried) {
     // the one whose punch was turned aside is open for a moment; the other may answer into it
     a.open = who === 'them' ? b.style.recover + b.you.mods.openBonus : 0.5
-    if (who === 'you') b.them.answer = b.rand() < b.style.counter
+    if (who === 'you') {
+      // out of a cover he answers more often, and drops the cover to do it
+      const t = b.them
+      if (t.cover > 0 && !t.punch && b.rand() < Math.max(0.6, b.style.counter)) {
+        // straight out of the cover, into the opening
+        t.cover = 0
+        t.punch = { target: 'head', heavy: false, stage: 'wind', t: 0, wind: 0.16, go: 0.14, feint: false }
+        t.rest = b.style.rest * (0.7 + b.rand() * 0.6)
+        b.events.push({ kind: 'throw', who: 'them', target: 'head' })
+      } else t.answer = b.rand() < Math.min(0.9, b.style.counter + (b.you.flurry >= FLURRY ? 0.3 : 0)) // a wild man is easier to catch
+    }
     b.events.push({ kind: 'parry', who: other, target: p.target })
     return
   }
   const counter = d.open > 0
   const m = b.you.mods
   let hurt = HURT[p.target] * (counter ? COUNTER : 1)
-  if (who === 'you') hurt *= (p.heavy ? m.heavy : 1) * m.power
+  if (who === 'you') hurt *= (p.heavy ? m.heavy : 1) * m.power * p.strength
   else hurt *= (p.heavy ? HEAVY : 1) * b.style.power * (p.target === 'body' ? m.bodyHurt : 1)
   d.footing -= hurt
   d.sinceHit = 0
   d.open = 0
+  d.cover = 0
   if (p.target === 'body') d.breath = Math.max(0, d.breath - BODY_WIND * (who === 'them' ? m.bodyWind : 1))
   a.landed++
   d.taken++
-  if (d.punch && d.punch.stage === 'wind') d.punch = null // a punch on the way in is knocked off
+  // a punch on the way in is knocked off by a counter or a heavy blow; a light one only stops it as it starts
+  if (d.punch && d.punch.stage === 'wind' && (counter || p.heavy || d.punch.t < d.punch.wind * 0.35)) d.punch = null
   b.events.push({ kind: 'hit', who, target: p.target, counter, heavy: p.heavy, hurt })
   if (d.footing <= 0) {
     d.footing = 0
@@ -289,7 +321,7 @@ function nextPhase(b) {
   b.round++
   b.clock = ROUND_TIME
   b.dist = 2.2
-  for (const f of [b.you, b.them]) Object.assign(f, { footing: 1, breath: 1, punch: null, open: 0, sinceHit: 9, down: false })
+  for (const f of [b.you, b.them]) Object.assign(f, { footing: 1, breath: 1, punch: null, open: 0, sinceHit: 9, down: false, flurry: 0, cover: 0 })
   b.them.rest = 1.2
   b.them.combo = 0
   b.phase = 'ready'
@@ -322,7 +354,7 @@ function think(b, dt) {
   them.move = Math.abs(b.dist - want) < 0.08 ? 0 : b.dist > want ? 1 : -1
 
   // punching
-  if (them.punch || them.open > 0) return
+  if (them.punch || them.open > 0 || them.cover > 0) return
   them.rest -= dt
   const counterNow = you.open > 0 && them.answer
   them.answer = false
