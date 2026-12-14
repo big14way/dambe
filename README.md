@@ -33,7 +33,7 @@ Dambe is the boxing of the Hausa butchers' guilds of northern Nigeria. Each figh
 | The five window sizes the jam loads (1024×640, 1366×768, 1920×1080, 2560×1440, 3440×1440) | Local build | The title, the bars, the hints and the fight stay inside the window at each size (checked by hand on a local page that is not in this repository). On a slow machine the picture gets coarser until frames come quickly enough. |
 | OpenGame packaging | Local | `opengame check . --build`: no blockers |
 
-Not done: it has not been deployed or published on OpenGame, so the leaderboard, achievements, pause and mute have only run against the SDK's local fallback. It is desktop only, with no touch controls. The fighter's wrapper is a rigid shape, so a thigh can show through it in deep crouches. There is no two-player mode.
+Not done: it has not been deployed or published on OpenGame, so the leaderboard, achievements, pause and mute have only run against the SDK's local fallback. It is desktop only, with no touch controls. There is no two-player mode.
 
 ## How it meets the jam rules
 
@@ -65,7 +65,7 @@ Making the fighters again needs Blender 5.2 with the MPFB 2 add-on:
 ## How it is made
 
 - `src/fight.js`: the rules and the opponents' minds, with no drawing in it, so it can be tested and played by a script.
-- `src/body.js`: a fighter is a MakeHuman body on a Mixamo skeleton, posed bone by bone every frame from what the rules say he is doing (guard, wind-up, punch, flinch), with two-bone reaching for the arms and legs. Falls and getting up are Mixamo moves blended in on top.
+- `src/body.js`: a fighter is a MakeHuman body on a Mixamo skeleton, posed bone by bone every frame from what the rules say he is doing (guard, wind-up, punch, flinch), with two-bone reaching for the arms and legs. Falls and getting up are Mixamo moves blended in on top. His wrapper is draped every frame: the waistband holds, and below it the cloth is pushed out by thighs whose thickness is measured from his own body.
 - `src/crowd.js`: the crowd and the drummers; clothes are dyed in the shader, and moves are fitted to each body with `src/retarget.js`.
 - `src/ring.js`, `src/sound.js`: the ground, the light, and sound synthesised with Web Audio, including the drums; a landed punch layers the one recording over a made-in-code thump.
 - `src/platform.js`, `src/feats.js`: the link to the OpenGame page and the achievements.

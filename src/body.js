@@ -257,7 +257,7 @@ export function makeFighter(look, A) {
   const hips0 = at(B.Hips)
   const thighL = at(B.LeftUpLeg)
   const wide = Math.abs(thighL.x) + 0.075
-  const wrapGeo = new THREE.CylinderGeometry(wide, wide * 1.16, 0.25, 32, 4, true)
+  const wrapGeo = new THREE.CylinderGeometry(wide, wide * 1.16, 0.25, 56, 8, true)
   {
     const p = wrapGeo.attributes.position
     for (let i = 0; i < p.count; i++) {
@@ -274,6 +274,78 @@ export function makeFighter(look, A) {
   group.add(wrap)
   group.updateMatrixWorld(true)
   B.Hips.attach(wrap)
+  // the wrapper is cloth: tight at the waist, and below it the cloth is pushed out by the thighs and swings with them
+  const wrapRest = Float32Array.from(wrapGeo.attributes.position.array)
+  // how thick each thigh is from hip to knee (8 steps), read once from this man's own body
+  let bodyMesh = null
+  model.traverse((o) => o.isSkinnedMesh && (!bodyMesh || o.geometry.attributes.position.count > bodyMesh.geometry.attributes.position.count) && (bodyMesh = o))
+  function thickness(S, O) {
+    const hip = at(B[S + 'UpLeg'])
+    const knee = at(B[S + 'Leg'])
+    const other = at(B[O + 'UpLeg'])
+    const mid = hip.clone().add(other).multiplyScalar(0.5)
+    const side = hip.clone().sub(other).normalize()
+    const ax = knee.clone().sub(hip)
+    const L = ax.length()
+    ax.divideScalar(L)
+    const bins = Array.from({ length: 8 }, () => [])
+    const pos = bodyMesh.geometry.attributes.position
+    const v = V()
+    const c = V()
+    for (let i = 0; i < pos.count; i++) {
+      bodyMesh.getVertexPosition(i, v)
+      bodyMesh.localToWorld(v)
+      if (c.copy(v).sub(mid).dot(side) < 0.01) continue
+      const u = c.copy(v).sub(hip).dot(ax) / L
+      if (u < 0 || u >= 1) continue
+      const d = v.distanceTo(c.copy(hip).addScaledVector(ax, u * L))
+      if (d < 0.2) bins[Math.floor(u * 8)].push(d)
+    }
+    return bins.map((b) => (b.sort((x, y) => x - y), b.length ? b[Math.floor(b.length * 0.95)] : 0.09))
+  }
+  const thighR = bodyMesh ? [thickness('Left', 'Right'), thickness('Right', 'Left')] : null
+  const radiusAt = (prof, u) => {
+    const f = Math.min(7, Math.max(0, u * 8 - 0.5))
+    const i = Math.floor(f)
+    return prof[i] + (prof[Math.min(7, i + 1)] - prof[i]) * (f - i)
+  }
+  const _w = V()
+  const _c = V()
+  const _ax = V()
+  function drape() {
+    if (!thighR) return
+    const pos = wrapGeo.attributes.position
+    const legs = [
+      [at(B.LeftUpLeg), at(B.LeftLeg)],
+      [at(B.RightUpLeg), at(B.RightLeg)],
+    ]
+    for (let i = 0; i < pos.count; i++) {
+      _w.fromArray(wrapRest, i * 3)
+      const low = Math.min(1, Math.max(0, (0.125 - _w.y) / 0.25)) // 0 at the waistband, 1 at the hem
+      if (low < 0.05) {
+        pos.setXYZ(i, _w.x, _w.y, _w.z)
+        continue
+      }
+      const give = Math.min(1, (low - 0.05) / 0.25) // the waistband holds; from a quarter of the way down the cloth gives fully
+      wrap.localToWorld(_w)
+      for (let leg = 0; leg < 2; leg++) {
+        const [hip, knee] = legs[leg]
+        _ax.copy(knee).sub(hip)
+        const L = _ax.length()
+        _ax.divideScalar(L)
+        const u = Math.min(1, Math.max(0, _c.copy(_w).sub(hip).dot(_ax) / L))
+        _c.copy(hip).addScaledVector(_ax, u * L) // nearest point on the thigh
+        const r = radiusAt(thighR[leg], u) + 0.012
+        const d = _w.distanceTo(_c)
+        if (d < r && d > 1e-4) _w.sub(_c).multiplyScalar(1 + (r / d - 1) * give).add(_c)
+      }
+      wrap.worldToLocal(_w)
+      pos.setXYZ(i, _w.x, _w.y, _w.z)
+    }
+    pos.needsUpdate = true
+    wrapGeo.computeVertexNormals()
+    wrapGeo.computeBoundingSphere()
+  }
   const knot = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), cloth)
   knot.scale.set(1.3, 0.8, 0.8)
   knot.position.copy(hips0).add(V(0.06, 0.05, wide * 0.8))
@@ -433,6 +505,9 @@ export function makeFighter(look, A) {
       })
       group.updateMatrixWorld(true)
     }
+
+    group.updateMatrixWorld(true)
+    drape()
 
     toLocal(J.head.copy(at(B.Head)).add(V(0, 0.08, 0)))
     toLocal(J.chest.copy(at(B.Spine2)))
