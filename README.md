@@ -20,6 +20,7 @@ Dambe is the boxing of the Hausa butchers' guilds of northern Nigeria. Each figh
 - **Turn it aside.** If your open hand is where the punch is going, you turn it aside and he is open for a moment. A strike in that moment is a counter, worth 1.6 times as much.
 - **Footing and breath.** Every punch that lands takes footing. At zero he goes down and the round is yours. Punching costs breath, and with too little breath your strike does not come. Rounds last 75 seconds; on time, the one with more footing left takes it. First to two rounds wins the bout.
 - **Six men.** Sani is steady and slow to draw back. Bala goes for the body. Audu throws often and guards little. Tanko draws back and does not always throw. Garba waits behind his hand, then answers. Danjuma is the champion of the ground. Each guards and reads your hand in his own measure; the later men also feint, throw combinations and punish a dropped guard.
+- **Charms.** Each man you beat gives up the charm (laya) he wore. Before a bout you may wear one, and each gives something and takes something: the hawk's charm leaves him open longer after you turn his punch aside but slows your hand; iron softens body blows but makes punching cost more breath; wind brings breath back faster but softens heavy punches; the bull's charm makes heavy punches harder and quicker at a high cost in breath; the shield widens what your open hand covers but softens your fist.
 - **The ground.** Drummers play a talking drum and a barrel drum, with their hands on the beat you hear, and the crowd idles, talks and dances when a blow lands.
 - On OpenGame the game posts bouts won to a leaderboard and marks nine achievements; it pauses and goes quiet when the page asks.
 
@@ -27,8 +28,8 @@ Dambe is the boxing of the Hausa butchers' guilds of northern Nigeria. Each figh
 
 | What | Where it ran | Check |
 | --- | --- | --- |
-| Fight rules, the six styles and the achievement rules | Node | `npm test`, 14 tests in `test/` |
-| How hard each man is | Node | `npm run balance` (`tools/balance.mjs`) plays 60 bouts against each man at three reaction times, through the game's own rules. A "new" player (0.42 s to react) beats Sani 100%, Bala 97%, Audu 47%, Tanko 27%, Garba 10%, Danjuma 0%; a "good" one (0.26 s) beats Danjuma 80%. |
+| Fight rules, the six styles, the five charms and the achievement rules | Node | `npm test`, 19 tests in `test/` |
+| How hard each man is | Node | `npm run balance` (`tools/balance.mjs`) plays 60 bouts against each man at three reaction times, through the game's own rules (`npm run balance -- iron` wears a charm). A "new" player (0.42 s to react) beats Sani 100%, Bala 97%, Audu 47%, Tanko 27%, Garba 10%, Danjuma 0%; a "good" one (0.26 s) beats Danjuma 80%. |
 | The whole game: bodies, falls, crowd, drummers, sound, hints, achievements | Production build (`npm run build`, then `vite preview`) in a desktop browser at 1625×902 | Plays with no console errors; about 59 frames a second measured at that size |
 | The five window sizes the jam loads (1024×640, 1366×768, 1920×1080, 2560×1440, 3440×1440) | Local build | The title, the bars, the hints and the fight stay inside the window at each size (checked by hand on a local page that is not in this repository). On a slow machine the picture gets coarser until frames come quickly enough. |
 | OpenGame packaging | Local | `opengame check . --build` with the OpenGame CLI (`npm i -g @opengamehq/cli`): no blockers |
