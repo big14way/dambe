@@ -61,6 +61,20 @@ function sharpness(w, h) {
   const most = Math.min(window.devicePixelRatio, 2, Math.sqrt(PIXELS / (w * h)))
   return Math.max(Math.min(0.75, most), most * thrift)
 }
+// on a slow machine the picture gets coarser, step by step, until frames come quickly enough
+// (below about 26 a second; a browser saving energy holds pages at 30, and that is left alone)
+const slow = { t: 0, n: 0 }
+function watchSpeed(rawDt) {
+  if (document.hidden || thrift <= 0.5) return
+  slow.t += rawDt
+  slow.n++
+  if (slow.t < 2.5) return
+  if (slow.t / slow.n > 0.038) {
+    thrift = Math.max(0.5, thrift * 0.8)
+    fit()
+  }
+  slow.t = slow.n = 0
+}
 function fit() {
   const w = window.innerWidth
   const h = window.innerHeight
@@ -492,8 +506,10 @@ let last = performance.now()
 let beat = 0
 function frame(now) {
   requestAnimationFrame(frame)
-  const dt = Math.min(0.05, (now - last) / 1000)
+  const raw = (now - last) / 1000
+  const dt = Math.min(0.05, raw)
   last = now
+  if (started && raw < 0.5) watchSpeed(raw)
   const t = now / 1000
   if (paused) return
 

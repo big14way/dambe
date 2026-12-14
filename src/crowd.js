@@ -185,7 +185,9 @@ export function buildCrowd(scene, RING, cones) {
 
   // the soldier's idle holds the forearms up; people watching a bout let them hang, rest them on the hips or fold them
   const _p = new THREE.Vector3()
-  const dir = (p, x, y, z) => new THREE.Vector3(x, y, z).transformDirection(p.g.matrixWorld)
+  // an offset in the person's own frame (x to their left, z forward), turned to the world; its length is kept
+  const _q = new THREE.Quaternion()
+  const dir = (p, x, y, z) => new THREE.Vector3(x, y, z).applyQuaternion(p.g.getWorldQuaternion(_q))
   function rest(p, w, t) {
     const B = p.bone
     if (!B.RightArm || !B.Spine2) return
