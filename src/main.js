@@ -213,6 +213,7 @@ loadFighters().then((a) => {
   // the player's own arms; the plain hands stay on as the points they reach for
   arms = makeArms(A, camera)
   if (arms) openHand.visible = fist.visible = false
+  requestAnimationFrame(() => requestAnimationFrame(platform.playable)) // once a frame with him in it is drawn
 })
 
 // ---------- the player's own hands, seen from behind the eyes ----------

@@ -12,10 +12,17 @@ export async function start({ onPause, onMute }) {
     linked = true
     og.onPause(onPause)
     og.audio.onHostMute(onMute)
-    og.ready()
   } catch {
     linked = false
   }
+}
+
+// The first playable frame: the man is in the ring and the Fight button works. The page measures the time
+// to play from here.
+export function playable() {
+  try {
+    og.ready()
+  } catch {}
 }
 
 // Post the number of bouts the player has won to the "bouts" board.
