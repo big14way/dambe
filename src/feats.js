@@ -11,6 +11,7 @@ export const FEATS = [
   { id: 'two_straight', title: 'Two straight', description: 'Win a bout without losing a round.' },
   { id: 'halfway', title: 'Halfway up', description: 'Beat Audu, the third man.' },
   { id: 'champion', title: 'Champion of the ground', description: 'Beat Danjuma, the last man.' },
+  { id: 'every_charm', title: 'Every charm', description: 'Win a bout wearing each of the five charms.' },
 ]
 
 /** Reads the events of one bout and says which feats they earn. Kept apart from

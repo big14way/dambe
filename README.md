@@ -22,7 +22,7 @@ Dambe is the boxing of the Hausa butchers' guilds of northern Nigeria. Each figh
 - **Six men.** Sani is steady and slow to draw back. Bala goes for the body. Audu throws often and guards little. Tanko draws back and does not always throw. Garba waits behind his hand, then answers. Danjuma is the champion of the ground. Each guards and reads your hand in his own measure; the later men also feint, throw combinations and punish a dropped guard.
 - **Charms.** Each man you beat gives up the charm (laya) he wore. Before a bout you may wear one, and each gives something and takes something: the hawk's charm leaves him open longer after you turn his punch aside but slows your hand; iron softens body blows but makes punching cost more breath; wind brings breath back faster but softens heavy punches; the bull's charm makes heavy punches harder and quicker at a high cost in breath; the shield widens what your open hand covers but softens your fist.
 - **The ground.** Drummers play a talking drum and a barrel drum, with their hands on the beat you hear, and the crowd idles, talks and dances when a blow lands.
-- On OpenGame the game posts bouts won to a leaderboard and marks nine achievements; it pauses and goes quiet when the page asks.
+- On OpenGame the game posts bouts won to a leaderboard and marks ten achievements; it pauses and goes quiet when the page asks.
 
 ## What is done and not done
 

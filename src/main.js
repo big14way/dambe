@@ -377,6 +377,7 @@ function react(e) {
         nextToast()
       }
       if (bout.charm) save.charmWins[bout.charm] = 1
+      if (Object.keys(CHARMS).every((id) => save.charmWins[id])) earn('every_charm')
       save.reached = Math.max(save.reached, Math.min(index + 1, LADDER.length - 1))
       if (index === LADDER.length - 1) save.champion = true
       save.wins = (save.wins || 0) + 1
