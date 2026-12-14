@@ -233,6 +233,7 @@ openHand.traverse((m) => m.isMesh && (m.castShadow = false))
 
 let bout = newBout(STYLES[LADDER[index].style], (Math.random() * 1e9) | 0)
 let feats = featWatcher()
+let tally = { turned: 0, counters: 0, heavy: 0 }
 const mouse = { x: 0, y: 0.25 }
 let started = false
 
@@ -281,6 +282,8 @@ function begin() {
   meet(index)
   bout = newBout(STYLES[LADDER[index].style], (Math.random() * 1e9) | 0)
   feats = featWatcher()
+  tally = { turned: 0, counters: 0, heavy: 0 }
+  $('tally').textContent = ''
   moveHand(bout, mouse.x, mouse.y)
 }
 
@@ -313,6 +316,9 @@ function hint(text) {
 function react(e) {
   const w = them.want
   for (const id of feats(e, LADDER[index].name)) earn(id)
+  if (e.kind === 'parry' && e.who === 'you') tally.turned++
+  if (e.kind === 'hit' && e.who === 'you' && e.counter) tally.counters++
+  if (e.kind === 'hit' && e.who === 'you' && e.heavy) tally.heavy++
   if (e.kind === 'fight' && e.round === 1) hint('Watch his bound fist. Put your open hand where it will land.')
   if (e.kind === 'parry' && e.who === 'you') hint('Turned aside. He is open: click now to strike back.')
   if (e.kind === 'hit' && e.who === 'them' && !e.counter) hint(e.target === 'body' ? 'Fist low by his hip means the body. Drop your hand.' : e.target === 'hook' ? 'Fist out wide means a hook. Move your hand to the left.' : 'Fist back by his ear means the head. Keep your hand up.')
@@ -364,6 +370,12 @@ function react(e) {
       keep()
       platform.postWins(save.wins)
     }
+    const b = bout
+    const n = (k, one, many) => `${k} ${k === 1 ? one : many}`
+    const did = [`turned ${tally.turned} aside`]
+    if (tally.counters) did.push(`countered ${n(tally.counters, 'time', 'times')}`)
+    if (tally.heavy) did.push(`landed ${tally.heavy} heavy`)
+    $('tally').textContent = `You landed ${n(b.you.landed, 'punch', 'punches')} and took ${b.them.landed}. You ${did.length > 1 ? did.slice(0, -1).join(', ') + ' and ' + did.at(-1) : did[0]}.`
     setTimeout(() => {
       started = false
       if (won && index < LADDER.length - 1) index++
