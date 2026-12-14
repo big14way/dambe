@@ -90,6 +90,30 @@ export function buildCrowd(scene, RING, cones) {
 
   const fitted = new Map()
   const looks = new Map() // each body's own material, by mesh name (clones copy userData as JSON)
+  // The soldier's idle stands with the knees bent like a man about to run. People watching stand easier:
+  // the legs and the height of the hips go most of the way back to the body's own straight stance.
+  function standUp(clip, model, k = 0.75) {
+    if (!clip) return clip
+    const rest = new Map()
+    model.traverse((o) => o.isBone && rest.set(o.name, o))
+    const q = new THREE.Quaternion()
+    const r = new THREE.Quaternion()
+    for (const tr of clip.tracks) {
+      const [name, prop] = tr.name.split('.')
+      const bone = rest.get(name)
+      if (!bone) continue
+      if (prop === 'quaternion' && /(UpLeg|Leg|Foot|ToeBase)$/.test(name)) {
+        r.copy(bone.quaternion)
+        for (let i = 0; i < tr.values.length; i += 4) {
+          q.fromArray(tr.values, i).slerp(r, k).toArray(tr.values, i)
+        }
+      } else if (prop === 'position' && /Hips$/.test(name)) {
+        for (let i = 0; i < tr.values.length; i += 3) tr.values[i + 1] += (bone.position.y - tr.values[i + 1]) * k
+      }
+    }
+    return clip
+  }
+
   function clipsFor(body) {
     if (fitted.has(body)) return fitted.get(body)
     const model = src.bodies[body]
@@ -98,8 +122,8 @@ export function buildCrowd(scene, RING, cones) {
       return raw ? retargetClip(raw, g.rig, model) : null
     }
     const c = {
-      idle: fit(src.base, 'Idle'),
-      talk: fit(src.moves, 'Idle_Talking_Loop'),
+      idle: standUp(fit(src.base, 'Idle'), model),
+      talk: standUp(fit(src.moves, 'Idle_Talking_Loop'), model),
       jump: fit(src.moves, 'Jump_Loop'),
       dance: fit(src.dance, 'danceShuffle'),
     }
