@@ -40,6 +40,7 @@
       #title p { margin: 14px auto 0; max-width: 560px; text-align: center; color: var(--ink); font-size: 17px; line-height: 1.45; }
       #title .keys { color: var(--dim); font-size: 14px; margin-top: 18px; }
       #tally:empty { display: none; }
+      .keys .key { white-space: nowrap; }
       #title #tally { margin-top: 6px; color: var(--sand); }
       #ladder { list-style: none; display: flex; gap: 8px; justify-content: center; padding: 0; margin: 22px 0 0; flex-wrap: wrap; }
       #ladder li { padding: 6px 12px; border-radius: 999px; background: rgba(255, 247, 234, 0.12); color: var(--ink); font-size: 14px; cursor: pointer; }
@@ -69,7 +70,7 @@
       <div>
         <h1>Dambe</h1>
         <p>Hausa boxing. One hand open, one fist bound in cord. Your open hand guards, and the fist strikes where it points.</p>
-        <p class="keys">Mouse: move the open hand &nbsp;·&nbsp; Click: strike &nbsp;·&nbsp; Hold: heavy strike &nbsp;·&nbsp; W / S: step in and out</p>
+        <p class="keys"><span class="key">Mouse: move the open hand</span> &nbsp;·&nbsp; <span class="key">Click: strike</span> &nbsp;·&nbsp; <span class="key">Hold: heavy strike</span> &nbsp;·&nbsp; <span class="key">W / S: step in and out</span></p>
         <ol id="ladder"></ol>
         <div id="charms"><ol id="charm-list"></ol><p id="charm-words" class="keys"></p></div>
         <p id="title-sub" class="keys">Put a man down twice to win the bout.</p>
