@@ -6,7 +6,7 @@
 import * as THREE from 'three'
 import { clone as skeletonClone } from 'three/addons/utils/SkeletonUtils.js'
 import { retargetClip } from './retarget.js'
-import { gltfLoader, reachLimb, cordMaterial } from './body.js'
+import { gltfLoader, reachLimb } from './body.js'
 
 const BODIES = ['m00', 'm02', 'm04', 'm06', 'm08', 'f01', 'f03', 'f05', 'f07', 'f09']
 // mostly the white, cream and indigo of a babban riga, with deep greens, wine and ochre among them
@@ -41,6 +41,33 @@ function dressed(base, colour, amount) {
   return m
 }
 
+// the talking drum's lacing: leather thongs run lengthwise from head to head, close together, over dark wood
+let laceMat = null
+function lacing() {
+  if (laceMat) return laceMat
+  const c = document.createElement('canvas')
+  c.width = 256
+  c.height = 64
+  const g = c.getContext('2d')
+  g.fillStyle = '#3a2414'
+  g.fillRect(0, 0, 256, 64)
+  const n = 40
+  for (let k = 0; k < n; k++) {
+    const x = (k * 256) / n
+    const grad = g.createLinearGradient(x, 0, x + 4.4, 0)
+    grad.addColorStop(0, '#6b4a2a')
+    grad.addColorStop(0.5, '#c79d6a')
+    grad.addColorStop(1, '#6b4a2a')
+    g.fillStyle = grad
+    g.fillRect(x, 0, 4.4, 64)
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.colorSpace = THREE.SRGBColorSpace
+  laceMat = new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 })
+  return laceMat
+}
+
 // a drum hung across the belly, its axis left to right: the talking drum is an hourglass laced in cord,
 // the big drum a barrel. Returns the group and where its two heads are, in the group's space.
 function makeDrum(big) {
@@ -56,7 +83,7 @@ function makeDrum(big) {
       const y = -half + (i / 14) * half * 2
       prof.push(new THREE.Vector2(0.05 + 0.05 * (y / half) ** 2, y))
     }
-    shell = new THREE.Mesh(new THREE.LatheGeometry(prof, 22), cordMaterial())
+    shell = new THREE.Mesh(new THREE.LatheGeometry(prof, 22), lacing())
   }
   const heads = [half, -half].map((y) => {
     const h = new THREE.Mesh(new THREE.CircleGeometry(R, 24), hide)

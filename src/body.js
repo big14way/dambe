@@ -17,30 +17,60 @@ const UP = V(0, 1, 0)
 export const BODIES = ['sani', 'bala', 'audu', 'tanko', 'garba', 'danjuma']
 
 // Twisted cord: diagonal bands with a little shading in each.
-function cordTexture() {
-  const c = document.createElement('canvas')
-  c.width = c.height = 128
-  const g = c.getContext('2d')
-  g.fillStyle = '#c9b48a'
-  g.fillRect(0, 0, 128, 128)
-  for (let i = -128; i < 256; i += 10) {
-    const grad = g.createLinearGradient(i, 0, i + 10, 0)
-    grad.addColorStop(0, '#8a7350')
-    grad.addColorStop(0.45, '#e3d2a8')
-    grad.addColorStop(1, '#7a6444')
-    g.fillStyle = grad
-    g.beginPath()
-    g.moveTo(i, 0)
-    g.lineTo(i + 10, 0)
-    g.lineTo(i + 10 + 40, 128)
-    g.lineTo(i + 40, 128)
-    g.fill()
+// Cord wound round and round: sixteen turns to a tile, each a twisted strand, laid as a helix so the
+// tile wraps without a seam. Drawn twice: in colour, and in grey for the relief of the turns.
+function cordTextures() {
+  const S = 256
+  const turns = 16
+  const h = S / turns
+  const draw = (grey) => {
+    const c = document.createElement('canvas')
+    c.width = c.height = S
+    const g = c.getContext('2d')
+    let seed = 7
+    const r = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
+    g.setTransform(1, h / S, 0, 1, 0, 0) // each turn climbs one turn's width across the tile
+    for (let k = -2; k <= turns + 1; k++) {
+      const y = k * h
+      const grad = g.createLinearGradient(0, y, 0, y + h)
+      const tone = 0.9 + r() * 0.2
+      const col = (l) => (grey ? `rgb(${l * 255 | 0},${l * 255 | 0},${l * 255 | 0})` : `rgb(${Math.min(255, 217 * l * tone) | 0},${Math.min(255, 195 * l * tone) | 0},${Math.min(255, 154 * l * tone) | 0})`)
+      grad.addColorStop(0, col(grey ? 0 : 0.42))
+      grad.addColorStop(0.22, col(grey ? 0.6 : 0.78))
+      grad.addColorStop(0.5, col(1))
+      grad.addColorStop(0.78, col(grey ? 0.6 : 0.78))
+      grad.addColorStop(1, col(grey ? 0 : 0.42))
+      g.fillStyle = grad
+      g.fillRect(-S, y, S * 3, h)
+      // the twist of the strands
+      g.strokeStyle = grey ? 'rgba(0,0,0,0.35)' : 'rgba(70,52,30,0.3)'
+      g.lineWidth = 1.5
+      for (let x = -S; x < S * 2; x += 6) {
+        g.beginPath()
+        g.moveTo(x, y + 2)
+        g.lineTo(x + 5, y + h - 2)
+        g.stroke()
+      }
+    }
+    g.setTransform(1, 0, 0, 1, 0, 0)
+    if (!grey) {
+      const img = g.getImageData(0, 0, S, S)
+      for (let i = 0; i < img.data.length; i += 4) {
+        const n = (r() - 0.5) * 18
+        img.data[i] += n
+        img.data[i + 1] += n
+        img.data[i + 2] += n * 0.8
+      }
+      g.putImageData(img, 0, 0)
+    }
+    const t = new THREE.CanvasTexture(c)
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.repeat.set(1, 2)
+    t.anisotropy = 4
+    if (!grey) t.colorSpace = THREE.SRGBColorSpace
+    return t
   }
-  const t = new THREE.CanvasTexture(c)
-  t.wrapS = t.wrapT = THREE.RepeatWrapping
-  t.repeat.set(1, 3)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
+  return { map: draw(false), bump: draw(true) }
 }
 
 // Woven wrapper cloth: bands of colour crossed with fine threads.
@@ -65,7 +95,13 @@ function clothTexture(a, b, c) {
 }
 
 export function cordMaterial() {
-  return new THREE.MeshStandardMaterial({ map: cordTexture(), roughness: 0.9 })
+  const t = cordTextures()
+  return new THREE.MeshStandardMaterial({ map: t.map, bumpMap: t.bump, bumpScale: 2.5, roughness: 0.88 })
+}
+
+// a ball of wound cord: its poles to the sides, so the turns run across the knuckles and not round a point
+function cordBall(r) {
+  return new THREE.SphereGeometry(r, 24, 16).rotateX(Math.PI / 2)
 }
 
 // Two-bone reach: where the elbow (or knee) goes for a hand (or foot) at `end`.
@@ -236,7 +272,7 @@ export function makeFighter(look, A) {
   lay(new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.045, foreLen * 1.02, 18, 1, true), cord), elbowR.clone().lerp(wristR, 0.04), wristR.clone().lerp(elbowR, -0.03), B.RightForeArm)
   const knuckle = at(B.RightHandMiddle1)
   const fistAt = wristR.clone().lerp(knuckle, 0.75)
-  const fist = new THREE.Mesh(new THREE.SphereGeometry(0.058, 20, 14), cord)
+  const fist = new THREE.Mesh(cordBall(0.058), cord)
   fist.scale.set(1, 1.15, 0.95)
   lay(fist, fistAt.clone().lerp(wristR, 0.02), fistAt.clone().lerp(knuckle, 0.02), B.RightHand) // seams along the arm
   // charms in leather on a cord round the striking arm
@@ -561,7 +597,7 @@ export function makeArms(A, camera) {
   const wr = at(B.RightHand)
   attachTo(new THREE.Mesh(new THREE.CylinderGeometry(0.037, 0.046, el.distanceTo(wr) * 1.02, 18, 1, true), cord), el.clone().lerp(wr, 0.05), wr.clone().lerp(el, -0.04), B.RightForeArm)
   const kn = at(B.RightHandMiddle1)
-  const fist = new THREE.Mesh(new THREE.SphereGeometry(0.056, 22, 16), cord)
+  const fist = new THREE.Mesh(cordBall(0.056), cord)
   fist.scale.set(1.05, 1.2, 0.9)
   const fc = wr.clone().lerp(kn, 0.8)
   attachTo(fist, fc.clone().lerp(wr, 0.02), fc.clone().lerp(kn, 0.02), B.RightHand) // the wrapping's seams run along the arm
