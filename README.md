@@ -35,9 +35,9 @@ Dambe is the boxing of the Hausa butchers' guilds of northern Nigeria. Each figh
 | How hard each man is | Node | `npm run balance` (`tools/balance.mjs`) plays 60 bouts against each man at three reaction times, through the game's own rules (`npm run balance -- iron` wears a charm). A "new" player (0.42 s to react) beats Sani 100%, Bala 93%, Audu 48%, Tanko 18%, Garba 8%, Danjuma 0%; a "good" one (0.26 s) beats Danjuma 88%. A player who only clicks at random about every 0.35 s beats Sani 33% and Audu 12% (before the cover-up and tired punches: 70% and 13%). |
 | The whole game: bodies, falls, crowd, drummers, sound, hints, achievements | Production build (`npm run build`, then `vite preview`) in a desktop browser at 1625×902 | Plays with no console errors; about 59 frames a second measured at that size |
 | The five window sizes the jam loads (1024×640, 1366×768, 1920×1080, 2560×1440, 3440×1440) | Local build | The title, the bars, the hints and the fight stay inside the window at each size (checked by hand on a local page that is not in this repository). On a slow machine the picture gets coarser until frames come quickly enough. |
-| OpenGame packaging and review | opengame.io | `opengame check . --build` with the OpenGame CLI (`npm i -g @opengamehq/cli`): no blockers. Versions 1.0 and 1.1 passed OpenGame's automatic review and playtest; 1.1 is live as a Game Jam #1 entry in Fighting. |
+| OpenGame packaging and review | opengame.io | `opengame check . --build` with the OpenGame CLI (`npm i -g @opengamehq/cli`): no blockers. Versions 1.0, 1.1 and 1.2 passed OpenGame's automatic review and playtest; 1.2 is live as a Game Jam #1 entry in Fighting. |
 
-Not done: these are in this repository but not yet in the live version (1.1): the town behind the crowd (`src/village.js`), the rules against flailing, the bent guard arm and the new cord. The live page lists all ten achievements; earning one there and posting to the leaderboard there have not been checked. It is desktop only, with no touch controls. There is no two-player mode.
+Not done: posting to the leaderboard has not been checked on the live page. Earning an achievement there has ("Turned aside", version 1.2). It is desktop only, with no touch controls. There is no two-player mode.
 
 ## How it meets the jam rules
 
