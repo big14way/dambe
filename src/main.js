@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { buildRing } from './ring.js'
+import { makeDust } from './dust.js'
 import { buildCrowd } from './crowd.js'
 import { loadFighters, makeFighter, makeArms, cordMaterial } from './body.js'
 import * as sound from './sound.js'
@@ -31,6 +32,8 @@ scene.add(camera)
 // where the eyes would be without a lean: his punch is aimed there, so a slip makes it go past
 const eyes = new THREE.Object3D()
 const ring = buildRing(scene)
+const dust = makeDust(scene)
+const dusted = { them: false, you: false, stepT: 0, foot: 0 } // falls already raised, and the next step's puff
 
 // after the picture is drawn: a soft glow on the brightest light, then a warm grade, a darker edge and fine grain
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { samples: 4, type: THREE.HalfFloatType }))
@@ -512,6 +515,36 @@ function zonePoint(z, depth = 0.45) {
   return V(z.x * Math.min(hw, hh * 1.6) * 0.75, z.y * hh * 0.75 - 0.02, -depth)
 }
 
+const _w = new THREE.Vector3()
+function raiseDust(dt) {
+  const b = bout
+  // he goes down: a cloud where his hips meet the ground
+  if (them && b.them.down && !dusted.them) {
+    them.bones.Hips.getWorldPosition(_w)
+    if (_w.y < 0.45) {
+      dust.puff(_w, { count: 16, spread: 0.6, size: 0.6, rise: 0.5, life: 2, alpha: 0.62 })
+      dusted.them = true
+    }
+  }
+  if (!b.them.down) dusted.them = false
+  // you go down: the ground comes up and the dust with it
+  if (b.you.down && !dusted.you && camera.position.y < 0.9) {
+    dust.puff(_w.set(camera.position.x, 0, camera.position.z - 0.7), { count: 10, spread: 0.45, size: 0.45, rise: 0.25, life: 1.6, alpha: 0.45 })
+    dusted.you = true
+  }
+  if (!b.you.down) dusted.you = false
+  // his feet kick up a little sand as he steps in or out
+  if (them && b.phase === 'fight' && b.them.move && !b.them.down) {
+    dusted.stepT -= dt
+    if (dusted.stepT <= 0) {
+      dusted.foot ^= 1
+      const foot = them.bones[dusted.foot ? 'LeftFoot' : 'RightFoot']
+      if (foot) dust.puff(foot.getWorldPosition(_w), { count: 2, spread: 0.08, size: 0.16, rise: 0.06, life: 0.9, alpha: 0.22 })
+      dusted.stepT = 0.32
+    }
+  }
+}
+
 function poseThem(dt) {
   const b = bout
   const s = b.them
@@ -642,6 +675,8 @@ function frame(now) {
   beat = sound.beatPhase()
   ring.update(t, dt, beat)
   crowd?.update(t, dt, beat)
+  raiseDust(still ? 0 : dt)
+  dust.update(still ? 0 : dt)
   const p = bout.them.punch
   if (glint) glint.emissiveIntensity = p && p.stage === 'wind' ? Math.min(1, p.t / p.wind) * 0.9 : Math.max(0, glint.emissiveIntensity - dt * 4)
 
