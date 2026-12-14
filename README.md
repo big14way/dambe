@@ -43,7 +43,7 @@ Dambe is the boxing of the Hausa butchers' guilds of northern Nigeria. Each figh
 | The five window sizes the jam loads (1024×640, 1366×768, 1920×1080, 2560×1440, 3440×1440) | Local build | The title, the bars, the hints and the fight stay inside the window at each size (checked by hand on a local page that is not in this repository). On a slow machine the picture gets coarser until frames come quickly enough. |
 | OpenGame packaging and review | opengame.io | `opengame check . --build` with the OpenGame CLI (`npm i -g @opengamehq/cli`): no blockers. Versions 1.0 to 1.3 passed OpenGame's automatic review and playtest; 1.3 is live as a Game Jam #1 entry in Fighting. |
 
-Not done: posting to the leaderboard has not been checked on the live page. Earning an achievement there has ("Turned aside", version 1.2). It is desktop only, with no touch controls. There is no two-player mode.
+Not done: slipping, the Slipped it achievement, the crowd's kaftans and wrappers and the dust are in this repository but not yet in the live version (1.3). Posting to the leaderboard has not been checked on the live page. Earning an achievement there has ("Turned aside", version 1.2). It is desktop only, with no touch controls. There is no two-player mode.
 
 ## How it meets the jam rules
 
