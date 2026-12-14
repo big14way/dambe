@@ -1,6 +1,7 @@
 // How hard is each man on the ladder? A scripted player with a human reaction time fights 60 bouts
 // against each of them, at three speeds, through the same rules the game uses (src/fight.js).
-// Run: npm run balance
+// Run: npm run balance            (no charm)
+//      npm run balance -- iron    (wearing a charm: hawk, iron, wind, bull or shield)
 import { newBout, update, moveHand, press, release, ZONES, STYLES, LADDER, rng } from '../src/fight.js'
 
 // react: seconds from seeing his wind-up to moving the hand; read: how often the hand goes to the right
@@ -12,9 +13,9 @@ export const SKILLS = {
 }
 
 /** one bout, 60 steps a second; returns 'you' or 'them' */
-export function playBout(style, seed, skill) {
+export function playBout(style, seed, skill, charm = null) {
   const r = rng(seed * 7919 + 1)
-  const b = newBout(STYLES[style], seed)
+  const b = newBout(STYLES[style], seed, charm)
   const dt = 1 / 60
   let seen = null
   let seenAt = 0
@@ -75,10 +76,12 @@ export function playBout(style, seed, skill) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  const charm = process.argv[2] ?? null
+  if (charm) console.log(`wearing the ${charm} charm`)
   for (const [name, skill] of Object.entries(SKILLS)) {
     const row = LADDER.map((m) => {
       let won = 0
-      for (let seed = 1; seed <= 60; seed++) if (playBout(m.style, seed, skill) === 'you') won++
+      for (let seed = 1; seed <= 60; seed++) if (playBout(m.style, seed, skill, charm) === 'you') won++
       return `${m.name} ${Math.round((won / 60) * 100)}%`
     })
     console.log(`${name.padEnd(5)} (${skill.react} s)`, row.join('  '))

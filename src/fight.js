@@ -55,10 +55,22 @@ export function aimOf(x, y) {
   return 'head'
 }
 
-export function covers(hand, zone) {
+export function covers(hand, zone, reach = PARRY) {
   const z = ZONES[zone]
-  return Math.hypot(hand.x - z.x, hand.y - z.y) <= PARRY
+  return Math.hypot(hand.x - z.x, hand.y - z.y) <= reach
 }
+
+// Charms (laya). A dambe fighter goes in wearing them; here each is won by beating a man, and the player
+// picks one before a bout. Every charm gives something and takes something.
+const PLAIN = { openBonus: 0, handSpeed: 1, bodyHurt: 1, bodyWind: 1, cost: 1, breathBack: 1, heavy: HEAVY, heavyWind: 2.2, heavyCost: HEAVY_COST, parry: PARRY, power: 1 }
+export const CHARMS = {
+  hawk: { name: "Hawk's charm", from: 'Sani', gives: 'He stays open longer after you turn his punch aside', takes: 'your open hand moves a little slower', mods: { openBonus: 0.04, handSpeed: 0.8 } },
+  iron: { name: 'Iron charm', from: 'Bala', gives: 'Body blows take less footing and less breath', takes: 'every punch you throw costs more breath', mods: { bodyHurt: 0.6, bodyWind: 0.4, cost: 1.3 } },
+  wind: { name: 'Wind charm', from: 'Audu', gives: 'Your breath comes back half as fast again', takes: 'heavy punches land softer', mods: { breathBack: 1.5, heavy: 1.45 } },
+  bull: { name: "Bull's charm", from: 'Tanko', gives: 'Heavy punches land harder and come quicker', takes: 'each one costs far more breath', mods: { heavy: 2.2, heavyWind: 1.6, heavyCost: 0.4 } },
+  shield: { name: 'Shield charm', from: 'Garba', gives: 'Your open hand turns punches aside from further off', takes: 'your fist lands softer', mods: { parry: PARRY + 0.12, power: 0.95 } },
+}
+export const charmMods = (charm) => ({ ...PLAIN, ...(CHARMS[charm]?.mods ?? {}) })
 
 function fighter() {
   return { footing: 1, breath: 1, punch: null, open: 0, sinceHit: 9, down: false, rounds: 0, landed: 0, taken: 0 }
@@ -87,7 +99,7 @@ export const LADDER = [
   { name: 'Danjuma', note: 'the champion of the ground', style: 'champion', skin: '#3f2a1b', cloth: ['#f3efe6', '#c98a2b', '#1b1410'] },
 ]
 
-export function newBout(style, seed = 7) {
+export function newBout(style, seed = 7, charm = null) {
   return {
     style,
     rand: rng(seed),
@@ -98,7 +110,8 @@ export function newBout(style, seed = 7) {
     phase: 'ready', // ready, fight, down, over
     phaseT: 1.6,
     winner: null, // 'you' or 'them' once the bout is over
-    you: { ...fighter(), hand: { x: 0, y: 0.25 }, want: { x: 0, y: 0.25 }, hold: 0, holding: false, move: 0 },
+    charm: CHARMS[charm] ? charm : null,
+    you: { ...fighter(), hand: { x: 0, y: 0.25 }, want: { x: 0, y: 0.25 }, hold: 0, holding: false, move: 0, mods: charmMods(charm) },
     them: { ...fighter(), guard: 'head', guardNext: null, guardAt: 0, rest: 1.2, move: 0, think: 0, aimSeen: 'head', aimSince: 0, combo: 0 },
     events: [], // what happened this step, for the picture and the sound
   }
@@ -121,7 +134,7 @@ export function release(b) {
   y.holding = false
   if (b.phase !== 'fight' || y.punch) return
   const heavy = y.hold >= HEAVY_HOLD
-  const cost = heavy ? HEAVY_COST : COST
+  const cost = heavy ? y.mods.heavyCost : COST * y.mods.cost
   if (y.breath < cost) {
     b.events.push({ kind: 'winded', who: 'you' })
     return
@@ -129,7 +142,7 @@ export function release(b) {
   y.breath -= cost
   const target = aimOf(y.hand.x, y.hand.y)
   const p = PLAYER_PUNCH[target]
-  y.punch = { target, heavy, stage: 'wind', t: 0, wind: p.wind * (heavy ? 2.2 : 1), go: p.go, feint: false }
+  y.punch = { target, heavy, stage: 'wind', t: 0, wind: p.wind * (heavy ? y.mods.heavyWind : 1), go: p.go, feint: false }
   // the other man may see it coming and get his hand there: likelier for a slow heavy punch
   if (b.them.open <= 0 && !b.them.punch && b.rand() < b.style.reflex * (heavy ? 1.6 : 1)) {
     b.them.guardNext = target
@@ -152,7 +165,7 @@ export function update(b, dt) {
   const dx = you.want.x - you.hand.x
   const dy = you.want.y - you.hand.y
   const d = Math.hypot(dx, dy)
-  const most = 7 * dt
+  const most = 7 * dt * you.mods.handSpeed
   if (d > most) {
     you.hand.x += (dx / d) * most
     you.hand.y += (dy / d) * most
@@ -173,7 +186,7 @@ export function update(b, dt) {
   for (const f of [you, them]) {
     f.open = Math.max(0, f.open - dt)
     f.sinceHit += dt
-    f.breath = Math.min(1, f.breath + BREATH_BACK * dt)
+    f.breath = Math.min(1, f.breath + BREATH_BACK * (f === you ? you.mods.breathBack : 1) * dt)
     if (f.sinceHit > CALM) f.footing = Math.min(1, f.footing + FOOTING_BACK * dt)
   }
 
@@ -223,21 +236,24 @@ function land(b, a, d, who, p) {
     return
   }
   let parried
-  if (who === 'them') parried = d.open <= 0 && covers(b.you.hand, p.target)
+  if (who === 'them') parried = d.open <= 0 && covers(b.you.hand, p.target, b.you.mods.parry)
   else parried = d.open <= 0 && d.guard === p.target
   if (parried) {
     // the one whose punch was turned aside is open for a moment; the other may answer into it
-    a.open = who === 'them' ? b.style.recover : 0.5
+    a.open = who === 'them' ? b.style.recover + b.you.mods.openBonus : 0.5
     if (who === 'you') b.them.answer = b.rand() < b.style.counter
     b.events.push({ kind: 'parry', who: other, target: p.target })
     return
   }
   const counter = d.open > 0
-  let hurt = HURT[p.target] * (counter ? COUNTER : 1) * (p.heavy ? HEAVY : 1) * (who === 'them' ? b.style.power : 1)
+  const m = b.you.mods
+  let hurt = HURT[p.target] * (counter ? COUNTER : 1)
+  if (who === 'you') hurt *= (p.heavy ? m.heavy : 1) * m.power
+  else hurt *= (p.heavy ? HEAVY : 1) * b.style.power * (p.target === 'body' ? m.bodyHurt : 1)
   d.footing -= hurt
   d.sinceHit = 0
   d.open = 0
-  if (p.target === 'body') d.breath = Math.max(0, d.breath - BODY_WIND)
+  if (p.target === 'body') d.breath = Math.max(0, d.breath - BODY_WIND * (who === 'them' ? m.bodyWind : 1))
   a.landed++
   d.taken++
   if (d.punch && d.punch.stage === 'wind') d.punch = null // a punch on the way in is knocked off

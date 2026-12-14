@@ -8,7 +8,7 @@ import { buildRing } from './ring.js'
 import { buildCrowd } from './crowd.js'
 import { loadFighters, makeFighter, makeArms, cordMaterial } from './body.js'
 import * as sound from './sound.js'
-import { newBout, update as tick, moveHand, press, release, step, aimOf, ZONES, STYLES, LADDER } from './fight.js'
+import { newBout, update as tick, moveHand, press, release, step, aimOf, ZONES, STYLES, LADDER, CHARMS } from './fight.js'
 import * as platform from './platform.js'
 import { FEATS, featWatcher } from './feats.js'
 
@@ -91,7 +91,7 @@ fit()
 // ---------- what the player has done, kept in the browser ----------
 
 const KEY = 'dambe-1'
-const save = { reached: 0, beaten: [], muted: false, champion: false, wins: 0, feats: {} }
+const save = { reached: 0, beaten: [], muted: false, champion: false, wins: 0, feats: {}, charm: null, charmWins: {} }
 try {
   Object.assign(save, JSON.parse(localStorage.getItem(KEY)) || {})
 } catch {}
@@ -102,6 +102,10 @@ function keep() {
 }
 sound.setMuted(!!save.muted)
 if (!save.feats || typeof save.feats !== 'object') save.feats = {}
+if (!save.charmWins || typeof save.charmWins !== 'object') save.charmWins = {}
+// a charm is worn only once it has been won from its man
+const charmWon = (id) => !!CHARMS[id] && save.beaten.includes(CHARMS[id].from)
+const worn = () => (charmWon(save.charm) ? save.charm : null)
 
 // the page the game is played on can pause it and silence it
 let paused = false
@@ -280,7 +284,8 @@ function begin() {
   started = true
   $('title').classList.add('gone')
   meet(index)
-  bout = newBout(STYLES[LADDER[index].style], (Math.random() * 1e9) | 0)
+  bout = newBout(STYLES[LADDER[index].style], (Math.random() * 1e9) | 0, worn())
+  $('worn').textContent = worn() ? `Wearing the ${CHARMS[worn()].name}` : ''
   feats = featWatcher()
   tally = { turned: 0, counters: 0, heavy: 0 }
   $('tally').textContent = ''
@@ -363,7 +368,13 @@ function react(e) {
     const won = e.winner === 'you'
     say(won ? `You beat ${m.name}` : `${m.name} wins the bout`, 99)
     if (won) {
-      if (!save.beaten.includes(m.name)) save.beaten.push(m.name)
+      if (!save.beaten.includes(m.name)) {
+        save.beaten.push(m.name)
+        // the charm he wore is yours now
+        for (const c of Object.values(CHARMS)) if (c.from === m.name) toasts.push({ title: `${c.name} won`, description: `${c.gives}; ${c.takes}. Choose it before a bout.` })
+        nextToast()
+      }
+      if (bout.charm) save.charmWins[bout.charm] = 1
       save.reached = Math.max(save.reached, Math.min(index + 1, LADDER.length - 1))
       if (index === LADDER.length - 1) save.champion = true
       save.wins = (save.wins || 0) + 1
@@ -406,6 +417,34 @@ function showTitle(line) {
       return li
     }),
   )
+  // the charms: shown once the first has been won
+  $('charms').hidden = !Object.keys(CHARMS).some(charmWon)
+  const words = () => {
+    const c = CHARMS[worn()]
+    $('charm-words').textContent = c ? `${c.gives}; ${c.takes}.` : 'No charm: the plain fight.'
+  }
+  $('charm-list').replaceChildren(
+    ...[null, ...Object.keys(CHARMS)].map((id) => {
+      const li = document.createElement('li')
+      const c = CHARMS[id]
+      li.textContent = c ? c.name : 'No charm'
+      if (worn() === id) li.classList.add('on')
+      if (id && !charmWon(id)) {
+        li.classList.add('locked')
+        li.title = `Beat ${c.from} to win it`
+        return li
+      }
+      li.tabIndex = 0
+      li.onclick = (e) => {
+        e.stopPropagation()
+        save.charm = id
+        keep()
+        showTitle(line)
+      }
+      return li
+    }),
+  )
+  words()
   $('title').classList.remove('gone')
 }
 showTitle()

@@ -46,13 +46,22 @@
       #ladder li.beaten::after { content: ' ✓'; color: #f2d08c; }
       #ladder li.next { background: var(--sand); color: #2a1a10; font-weight: 700; }
       #ladder li.locked { opacity: 0.4; cursor: default; }
+      #charms { margin-top: 14px; }
+      #charms[hidden] { display: none; }
+      #charm-list { list-style: none; display: flex; gap: 6px; justify-content: center; padding: 0; margin: 0; flex-wrap: wrap; }
+      #charm-list li { padding: 4px 10px; border-radius: 999px; font-size: 13px; cursor: pointer; border: 1px solid rgba(242, 208, 140, 0.4); color: var(--ink); }
+      #charm-list li.on { background: rgba(242, 208, 140, 0.9); color: #2a1a10; font-weight: 700; }
+      #charm-list li.locked { opacity: 0.35; cursor: default; }
+      #title #charm-words { margin-top: 8px; min-height: 1.4em; }
+      #you #worn:empty { display: none; }
+      #you #worn { color: #f2d08c; text-transform: none; letter-spacing: 0.02em; }
       #title button { margin-top: 26px; font: inherit; font-weight: 700; font-size: 18px; padding: 12px 30px; border-radius: 999px; border: 0; background: var(--sand); color: #2a1a10; cursor: pointer; }
     </style>
   </head>
   <body>
     <div id="their"><div class="name" id="their-name">Sani, the steady one</div><div class="bar"><i id="their-footing"></i></div></div>
     <div id="clockbox"><div id="clock">75</div><div class="pips">You <span id="pips-you">○○</span></div><div class="pips">Him <span id="pips-them">○○</span></div></div>
-    <div id="you"><div class="label">Your footing</div><div class="bar"><i id="your-footing"></i></div><div class="label">Breath</div><div class="bar breath"><i id="your-breath"></i></div></div>
+    <div id="you"><div class="label">Your footing</div><div class="bar"><i id="your-footing"></i></div><div class="label">Breath</div><div class="bar breath"><i id="your-breath"></i></div><div class="label" id="worn"></div></div>
     <div id="msg"></div>
     <div id="hint"></div>
     <div id="toast"><b id="toast-title"></b><span id="toast-text"></span></div>
@@ -62,6 +71,7 @@
         <p>Hausa boxing. One hand open, one fist bound in cord. Your open hand guards, and the fist strikes where it points.</p>
         <p class="keys">Mouse: move the open hand &nbsp;·&nbsp; Click: strike &nbsp;·&nbsp; Hold: heavy strike &nbsp;·&nbsp; W / S: step in and out</p>
         <ol id="ladder"></ol>
+        <div id="charms"><ol id="charm-list"></ol><p id="charm-words" class="keys"></p></div>
         <p id="title-sub" class="keys">Put a man down twice to win the bout.</p>
         <p id="tally" class="keys"></p>
         <button id="go" disabled>Step into the ring</button>
