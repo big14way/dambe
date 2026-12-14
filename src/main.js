@@ -391,14 +391,17 @@ function react(e) {
     }
     const b = bout
     const n = (k, one, many) => `${k} ${k === 1 ? one : many}`
-    const did = [`turned ${tally.turned} aside`]
+    const did = []
+    if (tally.turned) did.push(`turned ${tally.turned} aside`)
     if (tally.counters) did.push(`countered ${n(tally.counters, 'time', 'times')}`)
     if (tally.heavy) did.push(`landed ${tally.heavy} heavy`)
-    $('tally').textContent = `You landed ${n(b.you.landed, 'punch', 'punches')} and took ${b.them.landed}. You ${did.length > 1 ? did.slice(0, -1).join(', ') + ' and ' + did.at(-1) : did[0]}.`
+    const landed = b.you.landed ? n(b.you.landed, 'punch', 'punches') : 'no punches'
+    const took = b.them.landed ? b.them.landed : 'none'
+    $('tally').textContent = `You landed ${landed} and took ${took}.` + (did.length ? ` You ${did.length > 1 ? did.slice(0, -1).join(', ') + ' and ' + did.at(-1) : did[0]}.` : '')
     setTimeout(() => {
       started = false
       if (won && index < LADDER.length - 1) index++
-      showTitle(won ? (index === LADDER.length - 1 && save.champion ? 'You are the champion of the ground.' : `You beat ${m.name}.`) : `${m.name} put you down. Go again.`)
+      showTitle(won ? (m === LADDER.at(-1) ? 'You are the champion of the ground.' : `You beat ${m.name}.`) : `${m.name} put you down. Go again.`)
     }, 2800)
   }
 }
