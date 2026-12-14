@@ -28,10 +28,10 @@ Dambe is the boxing of the Hausa butchers' guilds of northern Nigeria. Each figh
 | What | Where it ran | Check |
 | --- | --- | --- |
 | Fight rules, the six styles and the achievement rules | Node | `npm test`, 14 tests in `test/` |
-| How hard each man is | Node | A local script plays 60 bouts against each man at three reaction times. A "new" player (0.42 s to react) beats Sani 100%, Bala 97%, Audu 47%, Tanko 27%, Garba 10%, Danjuma 0%; a "good" one (0.26 s) beats Danjuma 80%. The script is a local check and is not in this repository. |
+| How hard each man is | Node | `npm run balance` (`tools/balance.mjs`) plays 60 bouts against each man at three reaction times, through the game's own rules. A "new" player (0.42 s to react) beats Sani 100%, Bala 97%, Audu 47%, Tanko 27%, Garba 10%, Danjuma 0%; a "good" one (0.26 s) beats Danjuma 80%. |
 | The whole game: bodies, falls, crowd, drummers, sound, hints, achievements | Production build (`npm run build`, then `vite preview`) in a desktop browser at 1625×902 | Plays with no console errors; about 59 frames a second measured at that size |
 | The five window sizes the jam loads (1024×640, 1366×768, 1920×1080, 2560×1440, 3440×1440) | Local build | The title, the bars, the hints and the fight stay inside the window at each size (checked by hand on a local page that is not in this repository). On a slow machine the picture gets coarser until frames come quickly enough. |
-| OpenGame packaging | Local | `opengame check . --build`: no blockers |
+| OpenGame packaging | Local | `opengame check . --build` with the OpenGame CLI (`npm i -g @opengamehq/cli`): no blockers |
 
 Not done: it has not been deployed or published on OpenGame, so the leaderboard, achievements, pause and mute have only run against the SDK's local fallback. It is desktop only, with no touch controls. There is no two-player mode.
 
@@ -49,10 +49,13 @@ Not done: it has not been deployed or published on OpenGame, so the leaderboard,
 
 ## Run it
 
+Needs Node 20.19 or newer (Vite 8).
+
 ```sh
 npm install
-npm run dev     # then open the address it prints and click "Step into the ring"
+npm run dev     # then open the address it prints and click "Fight Sani" (or press Enter)
 npm test        # the fight rules
+npm run balance # how often a scripted player wins against each man (the table above)
 npm run build   # the static files OpenGame serves, in dist/
 ```
 
