@@ -9,10 +9,15 @@ import { retargetClip } from './retarget.js'
 import { gltfLoader, reachLimb, cordMaterial } from './body.js'
 
 const BODIES = ['m00', 'm02', 'm04', 'm06', 'm08', 'f01', 'f03', 'f05', 'f07', 'f09']
-const SHIRTS = ['#f2ede2', '#1f4fa8', '#d8901c', '#2f8a44', '#a82a24', '#efe3c4', '#6a2a7a', '#e05a8a', '#a85a1c', '#2a9ab0', '#f0c419', '#f2ede2', '#7a1f2a', '#1a7a6a']
+// mostly the white, cream and indigo of a babban riga, with deep greens, wine and ochre among them
+const SHIRTS = ['#f2ede2', '#efe3c4', '#f2ede2', '#e9e2d0', '#1f3f88', '#2a3a6a', '#2f6a3a', '#7a1f2a', '#c88a2a', '#5a7ab8', '#a85a1c', '#3a2a5a', '#1a6a5a', '#d8c08a']
+// caps: white or cream, a few dark; head-ties: strong colours
+const CAPS = ['#f4efe4', '#efe6cf', '#f4efe4', '#2a2a4a', '#7a1f2a', '#e8dcc0']
+const TIES = ['#d8901c', '#a82a24', '#2f8a44', '#6a2a7a', '#e05a8a', '#1f4fa8', '#f0c419', '#2a9ab0']
+const HATTED = new Set(['m02']) // bodies that already wear a hat
 
-// clothes (the top right of the texture) dyed one colour, keeping their folds: most people look to be in a
-// kaftan; a few keep their own clothes (amount 0)
+// clothes (the bottom right of the texture) dyed one colour, keeping their folds, so each person looks to be
+// in a kaftan
 function dressed(base, colour, amount) {
   const m = base.clone()
   m.transparent = false
@@ -28,7 +33,7 @@ function dressed(base, colour, amount) {
       `#include <map_fragment>
       if (vMapUv.x > 0.5 && vMapUv.y < 0.5) {
         float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
-        diffuseColor.rgb = mix(diffuseColor.rgb, tint * (0.3 + sqrt(l) * 0.95), dye);
+        diffuseColor.rgb = mix(diffuseColor.rgb, tint * (0.62 + sqrt(l) * 0.42), dye); // folds kept, prints faded
       }`,
     )
   }
@@ -65,6 +70,36 @@ function makeDrum(big) {
   return { g, half }
 }
 
+// an embroidered band for the caps: zigzag thread on a plain ground (white, so the cap's colour shows through)
+let capTex = null
+function capTexture() {
+  if (capTex) return capTex
+  const c = document.createElement('canvas')
+  c.width = 128
+  c.height = 32
+  const x = c.getContext('2d')
+  x.fillStyle = '#fff'
+  x.fillRect(0, 0, 128, 32)
+  x.strokeStyle = 'rgba(90, 60, 30, 0.55)'
+  x.lineWidth = 1.6
+  for (const y0 of [9, 21]) {
+    x.beginPath()
+    for (let i = 0; i <= 16; i++) x.lineTo(i * 8, y0 + (i % 2 ? -4 : 4))
+    x.stroke()
+  }
+  capTex = new THREE.CanvasTexture(c)
+  capTex.wrapS = THREE.RepeatWrapping
+  capTex.repeat.set(3, 1)
+  capTex.colorSpace = THREE.SRGBColorSpace
+  return capTex
+}
+const headMats = new Map()
+const headMat = (colour, cap) => {
+  const k = colour + cap
+  if (!headMats.has(k)) headMats.set(k, new THREE.MeshStandardMaterial({ color: colour, roughness: 0.85, map: cap ? capTexture() : null }))
+  return headMats.get(k)
+}
+
 export function buildCrowd(scene, RING, cones) {
   const L = gltfLoader()
   const people = []
@@ -84,7 +119,7 @@ export function buildCrowd(scene, RING, cones) {
       const a = (i / n) * Math.PI * 2 + row * 0.25 + (r() - 0.5) * 0.06
       const off = Math.atan2(Math.sin(a + Math.PI / 2), Math.cos(a + Math.PI / 2)) // 0 straight ahead
       if (Math.abs(off) > 1.25) continue
-      queue.push({ a, rad: rad + (r() - 0.5) * 0.3, row, body: BODIES[Math.floor(r() * BODIES.length)], shirt: SHIRTS[Math.floor(r() * SHIRTS.length)], h: 0.94 + r() * 0.1, talk: r() < 0.3, ph: r() * 10, eager: 0.4 + r() * 0.6, own: r() < 0.25, arms: ['hang', 'hang', 'hips', 'fold'][Math.floor(r() * 4)] })
+      queue.push({ a, rad: rad + (r() - 0.5) * 0.3, row, body: BODIES[Math.floor(r() * BODIES.length)], shirt: SHIRTS[Math.floor(r() * SHIRTS.length)], h: 0.94 + r() * 0.1, talk: r() < 0.3, ph: r() * 10, eager: 0.4 + r() * 0.6, own: r() < 0, arms: ['hang', 'hang', 'hips', 'fold'][Math.floor(r() * 4)] })
     }
   }
 
@@ -172,6 +207,7 @@ export function buildCrowd(scene, RING, cones) {
     scene.add(g)
     const bone = {}
     model.traverse((o) => o.isBone && (bone[o.name.replace(/^mixamorig:?/, '')] = o))
+    headwear(p, model, bone, g)
     let drum = null
     if (p.drummer !== undefined) {
       drum = makeDrum(p.drummer === 1)
@@ -189,6 +225,66 @@ export function buildCrowd(scene, RING, cones) {
     loud.setEffectiveWeight(0)
     mixer.timeScale = 0.9 + (p.ph % 1) * 0.25
     people.push({ ...p, g, mixer, calm, loud, w: 0, drum, bone })
+  }
+
+  // where the crown of each body's head is and how wide the head is just below it, in the head bone's own
+  // space; read once per body from its mesh, before any move has played
+  const heads = new Map()
+  function headOf(body, model, Head) {
+    if (heads.has(body)) return heads.get(body)
+    let mesh = null
+    model.traverse((o) => o.isSkinnedMesh && !mesh && (mesh = o))
+    const pos = mesh.geometry.attributes.position
+    const v = new THREE.Vector3()
+    const pts = []
+    for (let i = 0; i < pos.count; i++) {
+      mesh.getVertexPosition(i, v)
+      pts.push(Head.worldToLocal(mesh.localToWorld(v.clone())))
+    }
+    // the head's up in its own space is the world up, since nothing has moved yet
+    const up = Head.worldToLocal(Head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1, 0))).normalize()
+    const unit = Head.worldToLocal(Head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 0.01, 0))).length() / 0.01 // head units per metre
+    const near = pts.filter((q) => q.length() < 0.35 * unit && q.dot(up) > 0)
+    const top = Math.max(...near.map((q) => q.dot(up)))
+    const band = near.filter((q) => q.dot(up) > top - 0.06 * unit && q.dot(up) < top - 0.03 * unit)
+    const centre = band.reduce((a, q) => a.add(q), new THREE.Vector3()).divideScalar(Math.max(1, band.length))
+    centre.addScaledVector(up, -centre.dot(up))
+    const radius = Math.max(...band.map((q) => q.clone().addScaledVector(up, -q.dot(up)).distanceTo(centre)))
+    const h = { up, unit, top, centre, radius }
+    heads.set(body, h)
+    return h
+  }
+  const capGeo = new THREE.CylinderGeometry(1, 1.04, 1, 22, 1, false)
+  const tieGeo = new THREE.SphereGeometry(1, 18, 12)
+  const knotGeo = new THREE.SphereGeometry(1, 10, 8)
+  // the men wear the Hausa cap (hula); the women tie their heads
+  function headwear(p, model, bone, g) {
+    if (!bone.Head || HATTED.has(p.body)) return
+    g.updateMatrixWorld(true)
+    const h = headOf(p.body, model, bone.Head)
+    const man = p.body[0] === 'm'
+    const pick = (list) => list[Math.floor((p.ph * 7.31) % list.length)]
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), h.up)
+    const m = h.unit // metres to head units
+    if (man) {
+      const cap = new THREE.Mesh(capGeo, headMat(p.drummer !== undefined ? '#f4efe4' : pick(CAPS), true))
+      const tall = 0.085 * m
+      cap.scale.set(h.radius * 1.03, tall, h.radius * 1.03)
+      cap.quaternion.copy(q)
+      cap.position.copy(h.centre).addScaledVector(h.up, h.top - 0.045 * m + tall / 2)
+      bone.Head.add(cap)
+    } else {
+      const tie = new THREE.Mesh(tieGeo, headMat(pick(TIES), false))
+      tie.scale.set(h.radius * 1.14, 0.105 * m, h.radius * 1.2)
+      tie.quaternion.copy(q)
+      tie.position.copy(h.centre).addScaledVector(h.up, h.top - 0.05 * m)
+      const knot = new THREE.Mesh(knotGeo, tie.material)
+      knot.scale.set(0.07 * m, 0.05 * m, 0.05 * m)
+      knot.quaternion.copy(q)
+      // tied at the front, a little to one side
+      knot.position.copy(h.centre).addScaledVector(h.up, h.top + 0.035 * m)
+      bone.Head.add(tie, knot)
+    }
   }
 
   const _v = new THREE.Vector3()
