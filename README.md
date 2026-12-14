@@ -6,6 +6,8 @@ Play it: https://opengame.io/g/krfki8yjit
 
 It is an entry in OpenGame Game Jam #1, in the Fighting track.
 
+![A bout against Audu: he draws his cord-bound fist back by his ear for a punch to the head, while your open hand waits low on the left and your own bound fist is on the right](docs/bout.webp)
+
 ## How it plays
 
 Dambe is the boxing of the Hausa butchers' guilds of northern Nigeria. Each fighter keeps one hand open, to fend and to measure, and binds the other in cord to strike. This game puts you behind your own two hands.
@@ -27,13 +29,15 @@ Dambe is the boxing of the Hausa butchers' guilds of northern Nigeria. Each figh
 - **The ground.** Drummers play a talking drum and a barrel drum, with their hands on the beat you hear, and the crowd idles, talks and dances when a blow lands. Behind them stand the mud walls and houses of a Hausa town, with the horn-shaped pinnacles (zankwaye) on their roofs, wooden rain spouts and raised plaster patterns, among acacias and a bare baobab.
 - On OpenGame the game posts bouts won to a leaderboard and marks ten achievements; it pauses and goes quiet when the page asks.
 
+![The title screen: the ladder of six men, with those already beaten ticked, and the five charms, with the bull's charm chosen and what it does written under it](docs/title.webp)
+
 ## What is done and not done
 
 | What | Where it ran | Check |
 | --- | --- | --- |
 | Fight rules, the six styles, the five charms and the achievement rules | Node | `npm test`, 23 tests in `test/` |
 | How hard each man is | Node | `npm run balance` (`tools/balance.mjs`) plays 60 bouts against each man at three reaction times, through the game's own rules (`npm run balance -- iron` wears a charm). A "new" player (0.42 s to react) beats Sani 100%, Bala 93%, Audu 48%, Tanko 18%, Garba 8%, Danjuma 0%; a "good" one (0.26 s) beats Danjuma 88%. A player who only clicks at random about every 0.35 s beats Sani 33% and Audu 12% (before the cover-up and tired punches: 70% and 13%). |
-| The whole game: bodies, falls, crowd, drummers, sound, hints, achievements | Production build (`npm run build`, then `vite preview`) in a desktop browser at 1625×902 | Plays with no console errors; about 59 frames a second measured at that size |
+| The whole game: bodies, falls, crowd, drummers, sound, hints, achievements | Production build (`npm run build`, then `vite preview`) in a desktop browser at 1625×902 | Plays with no console errors; about 57 frames a second at that size on an Apple M3 Pro laptop in Brave (canvas 2924×1623 at the screen's pixel ratio) |
 | The five window sizes the jam loads (1024×640, 1366×768, 1920×1080, 2560×1440, 3440×1440) | Local build | The title, the bars, the hints and the fight stay inside the window at each size (checked by hand on a local page that is not in this repository). On a slow machine the picture gets coarser until frames come quickly enough. |
 | OpenGame packaging and review | opengame.io | `opengame check . --build` with the OpenGame CLI (`npm i -g @opengamehq/cli`): no blockers. Versions 1.0, 1.1 and 1.2 passed OpenGame's automatic review and playtest; 1.2 is live as a Game Jam #1 entry in Fighting. |
 
@@ -47,8 +51,8 @@ Not done: posting to the leaderboard has not been checked on the live page. Earn
 | Draws its first frame without its server | Everything loads from the game's own folder; it calls no other site. |
 | Desktop, fully playable with mouse and keyboard; responds to the window being resized | Mouse to guard and strike, keys to step and mute. The picture and the bars follow the window when it is resized. |
 | Free, no crypto, no ads or tracking | None of these are in the game. |
-| "Reusable assets, libraries, tools and general-purpose frameworks are permitted, but pre-existing game-specific gameplay, levels and substantial completed game systems are not." | The crowd's bodies, two skin textures, the borrowed moves (falls, idle, talking, dancing) and one recorded punch are assets the author made or collected for an earlier game, listed in `public/models/CREDITS.txt` and `public/audio/CREDITS.txt`. One general utility came with them: `src/retarget.js`, which fits a move made for one skeleton onto another. The fighters and the player's arms were generated for this game by `tools/make-fighters.py`. The fight rules, the opponents, the posing, the ring, the crowd's behaviour and the sound were written for the jam, starting with the first commit on 14 December 2026. |
-| Every asset yours or licensed | MakeHuman (CC0), Quaternius' Universal Animation Library (CC0) and Mixamo moves (Mixamo's terms for games), each listed in `public/models/CREDITS.txt`. Sound is made in code, except one recorded punch from Freesound (CC0), credited in `public/audio/CREDITS.txt`. Libraries: three.js (MIT), the Draco decoder (Apache 2.0) and the OpenGame SDK (Apache 2.0); notices ship in `licenses.txt`. |
+| "Reusable assets, libraries, tools and general-purpose frameworks are permitted, but pre-existing game-specific gameplay, levels and substantial completed game systems are not." | The crowd's bodies, two skin textures, the borrowed moves (falls, idle, talking, dancing) and one recorded punch are assets the author made or collected for an earlier game, listed in `public/models/CREDITS.txt` and `public/audio/CREDITS.txt`. One general utility came with them: `src/retarget.js`, which fits a move made for one skeleton onto another. The fighters and the player's arms were generated for this game by `tools/make-fighters.py`. The fight rules, the opponents, the posing, the ring, the crowd's behaviour and the sound were written for the jam: work began on the night of 13 December 2026 (West Africa Time), the first commit at midnight holds the first playable version, and every change since is its own commit. |
+| Every asset yours or licensed | MakeHuman (CC0), Quaternius' Universal Animation Library (CC0) and Mixamo moves (Mixamo's terms for games), each listed in `public/models/CREDITS.txt`. Sound is made in code, except one recorded punch from Freesound (CC0), credited in `public/audio/CREDITS.txt`. Libraries: three.js (MIT), the Draco decoder (Apache 2.0) and the OpenGame SDK (Apache 2.0); notices ship in `licenses.txt`. The screenshots in `docs/` are from the game. The banner on the OpenGame page is drawn by OpenGame from the game's own frames and is not in this repository. |
 | AI tools declared | Entered with Claude named as the model used; see the last line of this file. |
 
 ## Run it
