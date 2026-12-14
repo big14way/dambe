@@ -84,5 +84,6 @@ Making the fighters again needs Blender 5.2 with the MPFB 2 add-on:
 - `src/dust.js`: the dust a man raises when he goes down, and the sand his feet kick up as he steps.
 - `src/ring.js`, `src/sound.js`: the ground, the light, and sound synthesised with Web Audio, including the drums; a landed punch layers the one recording over a made-in-code thump.
 - `src/platform.js`, `src/feats.js`: the link to the OpenGame page and the achievements.
+- Loading: the Fight button waits only for the first man's body, the falls and your arms (about 0.6 MB with the code); the crowd comes next and the other men after it. `tools/keep-clips.mjs` keeps only the clips the game plays in each move file, and `tools/shrink-textures.py` sets the crowd's textures to 512 pixels; together they took the first visit from 3.7 MB to 2.4 MB.
 
 Built with [Three.js](https://threejs.org) and [Vite](https://vite.dev). Code written with Claude (Anthropic).

@@ -129,10 +129,16 @@ export function gltfLoader() {
 }
 
 let loading = null
-/** the six bodies, two skins and the falls; the first frame of the game does not wait for these */
-export function loadFighters() {
+const fetched = new Map() // each fighter's body, fetched once
+/** one fighter's body, fetched once and kept in A.models */
+export function loadBody(A, name) {
+  if (!fetched.has(name)) fetched.set(name, gltfLoader().loadAsync(`models/fighters/${name}.glb`).then((g) => (A.models[name] = g.scene)))
+  return fetched.get(name)
+}
+/** what the first bout needs: the first man's body, the two skins, the falls and your arms. The other men's
+ *  bodies come later (loadBody), so the Fight button does not wait for all six. */
+export function loadFighters(first = BODIES[0]) {
   if (loading) return loading
-  const loader = gltfLoader()
   const tex = new THREE.TextureLoader()
   const skin = (n) =>
     tex.loadAsync(`models/skin/${n}.webp`).then((t) => {
@@ -141,19 +147,15 @@ export function loadFighters() {
       t.anisotropy = 4
       return t
     })
+  const A = { models: {}, skins: {}, hurt: null, arms: null, fitted: new Map() }
+  const loader = gltfLoader()
   loading = Promise.all([
-    Promise.all(BODIES.map((n) => loader.loadAsync(`models/fighters/${n}.glb`))),
-    skin('young'),
-    skin('middleage'),
-    loader.loadAsync('models/anim/hurt-1.glb').catch(() => null),
-    loader.loadAsync('models/fighters/arms.glb').catch(() => null),
-  ]).then(([models, young, middleage, hurt, arms]) => ({
-    models: Object.fromEntries(BODIES.map((n, i) => [n, models[i].scene])),
-    skins: { young, middleage },
-    hurt,
-    arms: arms?.scene ?? null,
-    fitted: new Map(),
-  }))
+    loadBody(A, first),
+    skin('young').then((t) => (A.skins.young = t)),
+    skin('middleage').then((t) => (A.skins.middleage = t)),
+    loader.loadAsync('models/anim/hurt-1.glb').then((g) => (A.hurt = g), () => null),
+    loader.loadAsync('models/fighters/arms.glb').then((g) => (A.arms = g.scene), () => null),
+  ]).then(() => A)
   return loading
 }
 

@@ -7,7 +7,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
 import { buildRing } from './ring.js'
 import { makeDust } from './dust.js'
 import { buildCrowd } from './crowd.js'
-import { loadFighters, makeFighter, makeArms, cordMaterial } from './body.js'
+import { loadFighters, loadBody, makeFighter, makeArms, cordMaterial } from './body.js'
 import * as sound from './sound.js'
 import { newBout, update as tick, moveHand, press, release, step, lean, aimOf, ZONES, STYLES, LADDER, CHARMS } from './fight.js'
 import * as platform from './platform.js'
@@ -166,8 +166,10 @@ let them = null
 let glint = null
 // the loaded bodies and skins serve every fighter; what was made for one man goes with him
 let shared = null
+let sharedFrom = 0 // how many bodies had come when the list was made; they keep arriving after the first bout
 function letGo(f) {
-  if (!shared) {
+  if (!shared || sharedFrom !== Object.keys(A.models).length) {
+    sharedFrom = Object.keys(A.models).length
     shared = new Set(Object.values(A.skins))
     for (const s of Object.values(A.models))
       s.traverse((o) => {
@@ -190,6 +192,16 @@ function meet(i) {
   const m = LADDER[i]
   $('their-name').textContent = `${m.name}, ${m.note}`
   if (!A) return
+  if (!A.models[LOOK[m.name].body]) {
+    // his body has not come yet: the button waits for it
+    $('go').disabled = true
+    loadBody(A, LOOK[m.name].body).then(() => {
+      if (index !== i) return
+      meet(i)
+      $('go').disabled = false
+    })
+    return
+  }
   if (them && them.look === m.name && !them.fought) return // he is already here, fresh
   if (them) {
     scene.remove(them.group)
@@ -210,11 +222,13 @@ function cheer(n) {
   ring.cheer(n)
   crowd?.cheer(n)
 }
-loadFighters().then((a) => {
+loadFighters(LOOK[LADDER[index].name].body).then((a) => {
   A = a
   meet(index)
   $('go').disabled = false
   crowd = buildCrowd(scene, ring.RING, ring.cones) // after the fighter: he matters more
+  // then the other men, one at a time, so none of it slows the crowd
+  crowd.loaded.then(() => LADDER.reduce((chain, m) => chain.then(() => loadBody(A, LOOK[m.name].body).catch(() => null)), Promise.resolve()))
   // the player's own arms; the plain hands stay on as the points they reach for
   arms = makeArms(A, camera)
   if (arms) openHand.visible = fist.visible = false

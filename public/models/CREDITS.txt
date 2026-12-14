@@ -14,3 +14,6 @@ anim/base-1.glb  Idle, from Soldier.glb in the three.js examples (a Mixamo chara
 anim/moves-2.glb Talking with the hands and jumping, from Quaternius' Universal Animation Library (CC0, quaternius.com).
 anim/dance-1.glb Dances from Mixamo (mixamo.com, Adobe), used under Mixamo's terms for use in games.
 fighters/arms.glb The player's own forearms and hands, made the same way as the fighters (tools/make-fighters.py arms).
+
+The move files keep only the clips the game plays (tools/keep-clips.mjs), and the crowd's textures are
+512 pixels square (tools/shrink-textures.py); nothing else in them is changed.

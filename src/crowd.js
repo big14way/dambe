@@ -417,7 +417,7 @@ export function buildCrowd(scene, RING, cones) {
   }
 
   const load = (n) => L.loadAsync(n).catch(() => null)
-  Promise.all([Promise.all(BODIES.map((b) => load(`models/crowd/${b}.glb`))), load('models/anim/base-1.glb'), load('models/anim/moves-2.glb'), load('models/anim/dance-1.glb')]).then(([bodies, base, moves, dance]) => {
+  const loaded = Promise.all([Promise.all(BODIES.map((b) => load(`models/crowd/${b}.glb`))), load('models/anim/base-1.glb'), load('models/anim/moves-2.glb'), load('models/anim/dance-1.glb')]).then(([bodies, base, moves, dance]) => {
     if (bodies.some((b) => !b) || !base) return // keep the plain figures
     // the soldier's rig faces -z, the bodies +z: turn it round before fitting its idle to them
     const turned = (g, turn) => {
@@ -625,5 +625,5 @@ export function buildCrowd(scene, RING, cones) {
     }
   }
 
-  return { update, cheer: (n = 1) => (roar = Math.min(1, roar + n)), count: () => people.length, people }
+  return { update, cheer: (n = 1) => (roar = Math.min(1, roar + n)), count: () => people.length, people, loaded }
 }
