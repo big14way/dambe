@@ -17,17 +17,19 @@ Dambe is the boxing of the Hausa butchers' guilds of northern Nigeria. Each figh
 | Mouse | Moves your open hand. It guards where it is, and your fist goes where it points. |
 | Click | Strike: high is the head, low is the body, far to the side is a hook. |
 | Hold, then let go | A heavy strike: 1.7 times the damage, more breath. |
-| W / S or the arrow keys | Step in and out. A punch only lands inside reach. |
+| W / S or the up and down arrows | Step in and out. A punch only lands inside reach. |
+| A / D or the left and right arrows | Slip: lean your head out of the way as his punch comes. |
 | M | Sound on or off. |
 
 - **Read his fist.** Every punch starts with a wind-up you can see: fist back by his ear for the head, out wide for a hook, low by his hip for the body. The fist catches the light as he draws back.
 - **Turn it aside.** If your open hand is where the punch is going, you turn it aside and he is open for a moment. A strike in that moment is a counter, worth 1.6 times as much.
+- **Or slip it.** Lean your head aside as his fist comes and a punch to the head goes past, leaving him open just as a punch turned aside does. A hook comes round your left, so lean right; lean into it and it lands harder. Slipping does nothing against the body, a lean held too long has gone stale by the time the punch arrives, and each lean takes a little breath, so leaning at one of Tanko's feints gets you hit.
 - **Do not flail.** A punch thrown short of breath lands softer, and a swing with no breath left leaves you open. Throw punch after punch and he covers his head and answers the first one he turns aside: go to the body then, or wait for him to open.
 - **Footing and breath.** Every punch that lands takes footing. At zero he goes down and the round is yours. Punching costs breath, and with too little breath your strike does not come. Rounds last 75 seconds; on time, the one with more footing left takes it. First to two rounds wins the bout.
 - **Six men.** Sani is steady and slow to draw back. Bala goes for the body. Audu throws often and guards little. Tanko draws back and does not always throw. Garba waits behind his hand, then answers. Danjuma is the champion of the ground. Each guards and reads your hand in his own measure; the later men also feint, throw combinations and punish a dropped guard.
 - **Charms.** Each man you beat gives up the charm (laya) he wore. Before a bout you may wear one, and each gives something and takes something: the hawk's charm leaves him open longer after you turn his punch aside but slows your hand; iron softens body blows but makes punching cost more breath; wind brings breath back faster but softens heavy punches; the bull's charm makes heavy punches harder and quicker at a high cost in breath; the shield widens what your open hand covers but softens your fist.
 - **The ground.** Drummers play a talking drum and a barrel drum, with their hands on the beat you hear, and the crowd idles, talks and dances when a blow lands. The men wear caps and long kaftans, the women head-ties and wax-print wrappers that swing as they dance. Behind them stand the mud walls and houses of a Hausa town, with the horn-shaped pinnacles (zankwaye) on their roofs, wooden rain spouts and raised plaster patterns, among acacias and a bare baobab.
-- On OpenGame the game posts bouts won to a leaderboard and marks ten achievements; it pauses and goes quiet when the page asks.
+- On OpenGame the game posts bouts won to a leaderboard and marks eleven achievements; it pauses and goes quiet when the page asks.
 
 ![The title screen: the ladder of six men, with those already beaten ticked, and the five charms, with the bull's charm chosen and what it does written under it](docs/title.webp)
 
@@ -35,8 +37,8 @@ Dambe is the boxing of the Hausa butchers' guilds of northern Nigeria. Each figh
 
 | What | Where it ran | Check |
 | --- | --- | --- |
-| Fight rules, the six styles, the five charms and the achievement rules | Node | `npm test`, 23 tests in `test/` |
-| How hard each man is | Node | `npm run balance` (`tools/balance.mjs`) plays 60 bouts against each man at three reaction times, through the game's own rules (`npm run balance -- iron` wears a charm). A "new" player (0.42 s to react) beats Sani 100%, Bala 93%, Audu 48%, Tanko 18%, Garba 8%, Danjuma 0%; a "good" one (0.26 s) beats Danjuma 88%. A player who only clicks at random about every 0.35 s beats Sani 33% and Audu 12% (before the cover-up and tired punches: 70% and 13%). |
+| Fight rules, slipping, the six styles, the five charms and the achievement rules | Node | `npm test`, 28 tests in `test/` |
+| How hard each man is | Node | `npm run balance` (`tools/balance.mjs`) plays 60 bouts against each man at three reaction times, through the game's own rules (`npm run balance -- iron` wears a charm). A "new" player (0.42 s to react) beats Sani 100%, Bala 93%, Audu 48%, Tanko 18%, Garba 8%, Danjuma 0%; a "good" one (0.26 s) beats Danjuma 88%. A player who only clicks at random about every 0.35 s beats Sani 33% and Audu 12% (before the cover-up and tired punches: 70% and 13%). Slipping is a second way to defend, not a stronger one: a scripted new player who slips half the punches it reads as head or hook beats Audu 55% and Tanko 15%; a good one beats Danjuma 80%. |
 | The whole game: bodies, falls, crowd, drummers, sound, hints, achievements | Production build (`npm run build`, then `vite preview`) in a desktop browser at 1625×902 | Plays with no console errors; about 57 frames a second at that size on an Apple M3 Pro laptop in Brave (canvas 2924×1623 at the screen's pixel ratio) |
 | The five window sizes the jam loads (1024×640, 1366×768, 1920×1080, 2560×1440, 3440×1440) | Local build | The title, the bars, the hints and the fight stay inside the window at each size (checked by hand on a local page that is not in this repository). On a slow machine the picture gets coarser until frames come quickly enough. |
 | OpenGame packaging and review | opengame.io | `opengame check . --build` with the OpenGame CLI (`npm i -g @opengamehq/cli`): no blockers. Versions 1.0 to 1.3 passed OpenGame's automatic review and playtest; 1.3 is live as a Game Jam #1 entry in Fighting. |

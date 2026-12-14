@@ -1,7 +1,7 @@
 {
   "title": "Dambe",
   "tagline": "Hausa boxing in first person: your open hand guards and points, your cord-bound fist strikes.",
-  "description": "Dambe is the boxing of the Hausa butchers of northern Nigeria: one hand open to guard, the other bound in cord. Watch where the other man draws his fist back, put your open hand there to turn the punch aside, then strike where his guard is not. Three rounds, first to two, and six men to beat on the way to champion of the ground. Each man you beat gives up his charm, and each charm changes how you fight. Drummers and a crowd stand round the ring.",
+  "description": "Dambe is the boxing of the Hausa butchers of northern Nigeria: one hand open to guard, the other bound in cord. Watch where the other man draws his fist back, put your open hand there to turn the punch aside, or lean your head out of its way, then strike where his guard is not. Three rounds, first to two, and six men to beat on the way to champion of the ground. Each man you beat gives up his charm, and each charm changes how you fight. Drummers and a crowd stand round the ring.",
   "genre": "fighting",
   "kind": "game",
   "build": {
@@ -76,6 +76,11 @@
       "id": "every_charm",
       "title": "Every charm",
       "description": "Win a bout wearing each of the five charms."
+    },
+    {
+      "id": "slipped",
+      "title": "Slipped it",
+      "description": "Lean out of the way of a punch so that it goes past."
     }
   ],
   "sdk": "^0.5"

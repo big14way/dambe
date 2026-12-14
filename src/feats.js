@@ -12,6 +12,7 @@ export const FEATS = [
   { id: 'halfway', title: 'Halfway up', description: 'Beat Audu, the third man.' },
   { id: 'champion', title: 'Champion of the ground', description: 'Beat Danjuma, the last man.' },
   { id: 'every_charm', title: 'Every charm', description: 'Win a bout wearing each of the five charms.' },
+  { id: 'slipped', title: 'Slipped it', description: 'Lean out of the way of a punch so that it goes past.' },
 ]
 
 /** Reads the events of one bout and says which feats they earn. Kept apart from
@@ -23,6 +24,7 @@ export function featWatcher() {
     const out = []
     if (e.kind === 'fight') hitInRound = false
     if (e.kind === 'parry' && e.who === 'you') out.push('turned_aside')
+    if (e.kind === 'slip') out.push('slipped')
     if (e.kind === 'hit' && e.who === 'you' && e.counter) out.push('straight_back')
     if (e.kind === 'hit' && e.who === 'you' && e.heavy) out.push('full_weight')
     if (e.kind === 'hit' && e.who === 'them') hitInRound = true

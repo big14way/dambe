@@ -3,7 +3,7 @@
 // The last two rows are a player who only clicks at random, fast and faster.
 // Run: npm run balance            (no charm)
 //      npm run balance -- iron    (wearing a charm: hawk, iron, wind, bull or shield)
-import { newBout, update, moveHand, press, release, ZONES, STYLES, LADDER, rng } from '../src/fight.js'
+import { newBout, update, moveHand, press, release, lean, ZONES, STYLES, LADDER, rng } from '../src/fight.js'
 
 // react: seconds from seeing his wind-up to moving the hand; read: how often the hand goes to the right
 // place; pace: seconds between your own punches
@@ -13,8 +13,9 @@ export const SKILLS = {
   good: { react: 0.26, read: 0.92, pace: 0.9 },
 }
 
-/** one bout, 60 steps a second; returns 'you' or 'them' */
-export function playBout(style, seed, skill, charm = null) {
+/** one bout, 60 steps a second; returns 'you' or 'them'. With `slip`, that share of the punches the player
+ * reads as head or hook are met with a lean (right for a hook, either way for the head) instead of the hand. */
+export function playBout(style, seed, skill, charm = null, slip = 0) {
   const r = rng(seed * 7919 + 1)
   const b = newBout(STYLES[style], seed, charm)
   const dt = 1 / 60
@@ -51,10 +52,12 @@ export function playBout(style, seed, skill, charm = null) {
         seen = p
         seenAt = t + skill.react * (0.8 + r() * 0.5)
         plan = r() < skill.read ? p.target : ['head', 'hook', 'body'][Math.floor(r() * 3)]
+        if (slip && plan !== 'body' && r() < slip) plan = plan === 'hook' || r() < 0.5 ? 'lean right' : 'lean left'
       }
-      if (t >= seenAt) at(plan)
+      if (t >= seenAt) plan.startsWith('lean') ? lean(b, plan === 'lean right' ? 1 : -1) : at(plan)
       aiming = null
     } else if (!p) {
+      lean(b, 0)
       seen = null
       attackCool -= dt
       if (attackCool <= 0 && b.you.breath > 0.4 && !b.you.punch) {
@@ -106,6 +109,14 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       return `${m.name} ${Math.round((won / 60) * 100)}%`
     })
     console.log(`${name.padEnd(5)} (${skill.react} s)`, row.join('  '))
+  }
+  for (const name of ['new', 'good']) {
+    const row = LADDER.map((m) => {
+      let won = 0
+      for (let seed = 1; seed <= 60; seed++) if (playBout(m.style, seed, SKILLS[name], charm, 0.5) === 'you') won++
+      return `${m.name} ${Math.round((won / 60) * 100)}%`
+    })
+    console.log(`${name.padEnd(5)} + slips half the head punches`, row.join('  '))
   }
   for (const every of [0.2, 0.35]) {
     const row = LADDER.map((m) => {

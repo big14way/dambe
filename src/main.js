@@ -8,7 +8,7 @@ import { buildRing } from './ring.js'
 import { buildCrowd } from './crowd.js'
 import { loadFighters, makeFighter, makeArms, cordMaterial } from './body.js'
 import * as sound from './sound.js'
-import { newBout, update as tick, moveHand, press, release, step, aimOf, ZONES, STYLES, LADDER, CHARMS } from './fight.js'
+import { newBout, update as tick, moveHand, press, release, step, lean, aimOf, ZONES, STYLES, LADDER, CHARMS } from './fight.js'
 import * as platform from './platform.js'
 import { FEATS, featWatcher } from './feats.js'
 
@@ -28,6 +28,8 @@ document.body.prepend(renderer.domElement)
 const scene = new THREE.Scene()
 const camera = new THREE.PerspectiveCamera(56, 1, 0.03, 200)
 scene.add(camera)
+// where the eyes would be without a lean: his punch is aimed there, so a slip makes it go past
+const eyes = new THREE.Object3D()
 const ring = buildRing(scene)
 
 // after the picture is drawn: a soft glow on the brightest light, then a warm grade, a darker edge and fine grain
@@ -91,7 +93,7 @@ fit()
 // ---------- what the player has done, kept in the browser ----------
 
 const KEY = 'dambe-1'
-const save = { reached: 0, beaten: [], muted: false, champion: false, wins: 0, feats: {}, charm: null, charmWins: {} }
+const save = { reached: 0, beaten: [], muted: false, champion: false, wins: 0, feats: {}, charm: null, charmWins: {}, slipTold: false }
 try {
   Object.assign(save, JSON.parse(localStorage.getItem(KEY)) || {})
 } catch {}
@@ -264,7 +266,7 @@ openHand.traverse((m) => m.isMesh && (m.castShadow = false))
 
 let bout = newBout(STYLES[LADDER[index].style], (Math.random() * 1e9) | 0)
 let feats = featWatcher()
-let tally = { turned: 0, counters: 0, heavy: 0 }
+let tally = { turned: 0, slipped: 0, counters: 0, heavy: 0 }
 const mouse = { x: 0, y: 0.25 }
 let started = false
 
@@ -315,7 +317,7 @@ function begin() {
   bout = newBout(STYLES[LADDER[index].style], (Math.random() * 1e9) | 0, worn())
   $('worn').textContent = worn() ? `Wearing the ${CHARMS[worn()].name}` : ''
   feats = featWatcher()
-  tally = { turned: 0, counters: 0, heavy: 0 }
+  tally = { turned: 0, slipped: 0, counters: 0, heavy: 0 }
   $('tally').textContent = ''
   moveHand(bout, mouse.x, mouse.y)
 }
@@ -352,9 +354,17 @@ function react(e) {
   const w = them.want
   for (const id of feats(e, LADDER[index].name)) earn(id)
   if (e.kind === 'parry' && e.who === 'you') tally.turned++
+  if (e.kind === 'slip') tally.slipped++
   if (e.kind === 'hit' && e.who === 'you' && e.counter) tally.counters++
   if (e.kind === 'hit' && e.who === 'you' && e.heavy) tally.heavy++
   if (e.kind === 'fight' && e.round === 1) hint('Watch his bound fist. Put your open hand where it will land.')
+  if (e.kind === 'fight' && e.round === 1 && save.beaten.length > 0 && !save.slipTold) {
+    // once the open hand is learned: the head can get out of the way too
+    save.slipTold = true
+    keep()
+    hint('As his fist comes, lean with A or D and the punch goes past. A hook comes from your left: lean right.', true)
+  }
+  if (e.kind === 'slip') hint('Slipped. He is open: click now to strike back.')
   if (e.kind === 'parry' && e.who === 'you') hint('Turned aside. He is open: click now to strike back.')
   if (e.kind === 'hit' && e.who === 'them' && !e.counter) hint(e.target === 'body' ? 'Fist low by his hip means the body. Drop your hand.' : e.target === 'hook' ? 'Fist out wide means a hook. Move your hand to the left.' : 'Fist back by his ear means the head. Keep your hand up.')
   if (e.kind === 'parry' && e.who === 'them') hint('He guarded that. Point your hand where his guard is not.')
@@ -365,6 +375,7 @@ function react(e) {
   if (e.kind === 'throw') sound.whoosh(e.heavy)
   if (e.kind === 'hit') sound.hit(e.target, e.counter || e.heavy)
   if (e.kind === 'parry') sound.parry()
+  if (e.kind === 'slip') sound.miss()
   if (e.kind === 'miss') sound.miss()
   if (e.kind === 'fight') sound.roar(0.4)
   if (e.kind === 'round' && e.how === 'down') sound.fall()
@@ -390,6 +401,10 @@ function react(e) {
     say('Turned aside', 0.7)
   }
   if (e.kind === 'parry' && e.who === 'them') say('Blocked', 0.6)
+  if (e.kind === 'slip') {
+    say('Slipped', 0.7)
+    cheer(0.25)
+  }
   if (e.kind === 'miss' && e.who === 'you') say('Too far', 0.6)
   if (e.kind === 'winded') say('Out of breath', 0.7)
   if (e.kind === 'fight') say(`Round ${e.round}`, 1.1)
@@ -421,6 +436,7 @@ function react(e) {
     const n = (k, one, many) => `${k} ${k === 1 ? one : many}`
     const did = []
     if (tally.turned) did.push(`turned ${tally.turned} aside`)
+    if (tally.slipped) did.push(`slipped ${tally.slipped}`)
     if (tally.counters) did.push(`countered ${n(tally.counters, 'time', 'times')}`)
     if (tally.heavy) did.push(`landed ${tally.heavy} heavy`)
     const landed = b.you.landed ? n(b.you.landed, 'punch', 'punches') : 'no punches'
@@ -528,7 +544,7 @@ function poseThem(dt) {
       w.lean = 0.06 + 0.12 * e
     } else if (p.target === 'head') w.lean = 0.06 - 0.08 * e
   } else if (p.stage === 'go') {
-    const at = camera.localToWorld(zonePoint(ZONES[p.target], 0.12))
+    const at = eyes.localToWorld(zonePoint(ZONES[p.target], 0.12))
     const k = Math.min(1, p.t / p.go)
     const from = p.target === 'hook' ? S(-0.5, 1.5, 0.1) : S(-0.2, 1.45, 0.12)
     const to = local(at)
@@ -610,6 +626,7 @@ function frame(now) {
 
   if (started) {
     step(bout, (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0))
+    lean(bout, (keys.has('d') || keys.has('arrowright') ? 1 : 0) - (keys.has('a') || keys.has('arrowleft') ? 1 : 0))
     tick(bout, still ? 0 : dt)
     for (const e of bout.events) react(e)
   }
@@ -634,6 +651,14 @@ function frame(now) {
   const down = bout.you.down ? 1 : 0
   camera.position.set((Math.random() - 0.5) * shake * 0.05, 1.62 + Math.sin(t * 5.2) * 0.008 - down * 1.0, 0.42 + (Math.random() - 0.5) * shake * 0.03)
   camera.rotation.set(-0.08 + down * 0.5, 0, down * 0.3)
+  eyes.position.copy(camera.position)
+  eyes.rotation.copy(camera.rotation)
+  eyes.updateMatrixWorld()
+  // a slip: the head goes over and a little down, and tips the way it goes
+  const l = bout.you.lean
+  camera.position.x += l * 0.2
+  camera.position.y -= Math.abs(l) * 0.05
+  camera.rotation.z -= l * 0.09
   if (messageT > 0) {
     messageT -= dt
     if (messageT <= 0) $('msg').classList.remove('show')

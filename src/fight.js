@@ -42,6 +42,14 @@ const WINDED_OPEN = 0.4 // seconds you are open after swinging with no breath
 const FLURRY = 2 // punches piling up faster than they fade make him cover up
 const FLURRY_FADE = 0.8 // per second
 const COVER = 0.9 // seconds he keeps his head tucked behind his hand
+// Slipping: lean your head out of the line of a punch as it comes. A fresh lean lets a head punch go past, and a
+// hook too if you lean away from it (it comes round your left, so lean right); lean into a hook and it lands
+// harder. A lean held too long is stale: he has seen where your head went. Each new lean costs a little breath.
+export const SLIP = 0.6 // how far over the head must be
+export const SLIP_FRESH = 0.55 // seconds a lean stays quick enough to slip a punch
+const LEAN_SPEED = 6 // per second, from the middle to fully over in a sixth of a second
+const LEAN_COST = 0.06
+const INTO_HOOK = 1.25
 
 export function rng(seed = 1) {
   let s = seed >>> 0 || 1
@@ -117,7 +125,7 @@ export function newBout(style, seed = 7, charm = null) {
     phaseT: 1.6,
     winner: null, // 'you' or 'them' once the bout is over
     charm: CHARMS[charm] ? charm : null,
-    you: { ...fighter(), hand: { x: 0, y: 0.25 }, want: { x: 0, y: 0.25 }, hold: 0, holding: false, move: 0, mods: charmMods(charm) },
+    you: { ...fighter(), hand: { x: 0, y: 0.25 }, want: { x: 0, y: 0.25 }, hold: 0, holding: false, move: 0, lean: 0, leanWant: 0, leanSide: 0, leanT: 9, mods: charmMods(charm) },
     them: { ...fighter(), guard: 'head', guardNext: null, guardAt: 0, rest: 1.2, move: 0, think: 0, aimSeen: 'head', aimSince: 0, combo: 0 },
     events: [], // what happened this step, for the picture and the sound
   }
@@ -171,6 +179,15 @@ export function release(b) {
 export function step(b, dir) {
   b.you.move = Math.max(-1, Math.min(1, dir))
 }
+// lean the head: -1 to the left, 1 to the right, 0 upright
+export function lean(b, dir) {
+  b.you.leanWant = Math.max(-1, Math.min(1, dir))
+}
+// whether his punch goes past your head
+export function slips(you, target) {
+  if (Math.abs(you.lean) < SLIP || you.leanT > SLIP_FRESH) return false
+  return target === 'head' || (target === 'hook' && you.lean > 0)
+}
 
 // ---------- the clock ----------
 
@@ -192,6 +209,15 @@ export function update(b, dt) {
     you.hand.y = you.want.y
   }
   if (you.holding) you.hold += dt
+  // the head goes over at a head's speed; a new lean starts its clock and takes its breath
+  const dl = you.leanWant - you.lean
+  you.lean += Math.abs(dl) > LEAN_SPEED * dt ? Math.sign(dl) * LEAN_SPEED * dt : dl
+  const side = Math.abs(you.lean) >= 0.25 ? Math.sign(you.lean) : 0
+  if (side && side !== you.leanSide) {
+    you.leanT = 0
+    if (b.phase === 'fight') you.breath = Math.max(0, you.breath - LEAN_COST)
+  } else you.leanT += dt
+  you.leanSide = side
 
   if (b.phase === 'ready' || b.phase === 'down') {
     b.phaseT -= dt
@@ -255,6 +281,11 @@ function land(b, a, d, who, p) {
     b.events.push({ kind: 'miss', who, target: p.target })
     return
   }
+  if (who === 'them' && d.open <= 0 && slips(d, p.target)) {
+    a.open = b.style.recover + b.you.mods.openBonus // he has thrown into the air, open as after a punch turned aside
+    b.events.push({ kind: 'slip', who: 'you', target: p.target })
+    return
+  }
   let parried
   if (who === 'them') parried = d.open <= 0 && covers(b.you.hand, p.target, b.you.mods.parry)
   else parried = d.open <= 0 && (d.cover > 0 ? p.target !== 'body' : d.guard === p.target)
@@ -279,7 +310,7 @@ function land(b, a, d, who, p) {
   const m = b.you.mods
   let hurt = HURT[p.target] * (counter ? COUNTER : 1)
   if (who === 'you') hurt *= (p.heavy ? m.heavy : 1) * m.power * p.strength
-  else hurt *= (p.heavy ? HEAVY : 1) * b.style.power * (p.target === 'body' ? m.bodyHurt : 1)
+  else hurt *= (p.heavy ? HEAVY : 1) * b.style.power * (p.target === 'body' ? m.bodyHurt : 1) * (p.target === 'hook' && d.lean <= -SLIP ? INTO_HOOK : 1)
   d.footing -= hurt
   d.sinceHit = 0
   d.open = 0
