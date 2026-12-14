@@ -295,6 +295,7 @@ function begin() {
 // ---------- what happens, shown ----------
 
 let shake = 0
+let hitStop = 0 // a landed punch holds the fight still for a moment, so it is felt
 let flash = 0
 let fistKick = 0
 let handKick = 0
@@ -335,6 +336,7 @@ function react(e) {
   if (e.kind === 'fight') sound.roar(0.4)
   if (e.kind === 'round' && e.how === 'down') sound.fall()
   if (e.kind === 'hit' && (e.counter || e.heavy)) sound.roar(0.6)
+  if (e.kind === 'hit') hitStop = Math.max(hitStop, e.counter || e.heavy ? 0.1 : 0.05)
   if (e.kind === 'hit' && e.who === 'you') {
     const back = e.counter ? 0.2 : 0.12
     if (e.target === 'body') {
@@ -563,16 +565,18 @@ function frame(now) {
   if (started && raw < 0.5) watchSpeed(raw)
   const t = now / 1000
   if (paused) return
+  const still = hitStop > 0
+  hitStop = Math.max(0, hitStop - dt)
 
   if (started) {
     step(bout, (keys.has('w') || keys.has('arrowup') ? 1 : 0) - (keys.has('s') || keys.has('arrowdown') ? 1 : 0))
-    tick(bout, dt)
+    tick(bout, still ? 0 : dt)
     for (const e of bout.events) react(e)
   }
   if (them) {
     them.group.position.set(0, 0, -bout.dist)
-    poseThem(dt)
-    them.update(dt, t)
+    poseThem(still ? 0 : dt)
+    them.update(still ? 0 : dt, t)
   }
   poseHands(dt)
   arms?.update(openHand.position, fist.position)
