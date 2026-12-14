@@ -23,7 +23,7 @@ Dambe is the boxing of the Hausa butchers' guilds of northern Nigeria. Each figh
 - **Footing and breath.** Every punch that lands takes footing. At zero he goes down and the round is yours. Punching costs breath, and with too little breath your strike does not come. Rounds last 75 seconds; on time, the one with more footing left takes it. First to two rounds wins the bout.
 - **Six men.** Sani is steady and slow to draw back. Bala goes for the body. Audu throws often and guards little. Tanko draws back and does not always throw. Garba waits behind his hand, then answers. Danjuma is the champion of the ground. Each guards and reads your hand in his own measure; the later men also feint, throw combinations and punish a dropped guard.
 - **Charms.** Each man you beat gives up the charm (laya) he wore. Before a bout you may wear one, and each gives something and takes something: the hawk's charm leaves him open longer after you turn his punch aside but slows your hand; iron softens body blows but makes punching cost more breath; wind brings breath back faster but softens heavy punches; the bull's charm makes heavy punches harder and quicker at a high cost in breath; the shield widens what your open hand covers but softens your fist.
-- **The ground.** Drummers play a talking drum and a barrel drum, with their hands on the beat you hear, and the crowd idles, talks and dances when a blow lands.
+- **The ground.** Drummers play a talking drum and a barrel drum, with their hands on the beat you hear, and the crowd idles, talks and dances when a blow lands. Behind them stand the mud walls and houses of a Hausa town, with the horn-shaped pinnacles (zankwaye) on their roofs, wooden rain spouts and raised plaster patterns, among acacias and a bare baobab.
 - On OpenGame the game posts bouts won to a leaderboard and marks ten achievements; it pauses and goes quiet when the page asks.
 
 ## What is done and not done
@@ -72,6 +72,7 @@ Making the fighters again needs Blender 5.2 with the MPFB 2 add-on:
 
 - `src/fight.js`: the rules and the opponents' minds, with no drawing in it, so it can be tested and played by a script.
 - `src/body.js`: a fighter is a MakeHuman body on a Mixamo skeleton, posed bone by bone every frame from what the rules say he is doing (guard, wind-up, punch, flinch), with two-bone reaching for the arms and legs. Falls and getting up are Mixamo moves blended in on top. His wrapper is draped every frame: the waistband holds, and below it the cloth is pushed out by thighs whose thickness is measured from his own body.
+- `src/village.js`: the town behind the crowd, made in code (plaster and relief textures drawn on a canvas) and merged into a few meshes.
 - `src/crowd.js`: the crowd and the drummers; clothes are dyed in the shader, and moves are fitted to each body with `src/retarget.js`.
 - `src/ring.js`, `src/sound.js`: the ground, the light, and sound synthesised with Web Audio, including the drums; a landed punch layers the one recording over a made-in-code thump.
 - `src/platform.js`, `src/feats.js`: the link to the OpenGame page and the achievements.

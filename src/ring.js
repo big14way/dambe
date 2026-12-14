@@ -1,7 +1,8 @@
 // The ground the bout is fought on: a ring drawn in the sand, a crowd standing round it,
-// drummers, a mud wall, trees and a low sun. Everything here is made in code.
+// drummers, the town beyond (village.js) and a low sun. Everything here is made in code.
 
 import * as THREE from 'three'
+import { buildVillage } from './village.js'
 
 const RING = 3.2
 
@@ -162,34 +163,8 @@ export function buildRing(scene) {
     drummers.push({ g, stick, i })
   }
 
-  // a mud wall and trees beyond the crowd
-  const wallMat = new THREE.MeshStandardMaterial({ color: '#a86b43', roughness: 1 })
-  for (let i = 0; i < 14; i++) {
-    const a = -Math.PI * 0.95 + i * 0.13
-    const w = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.9 + (i % 3) * 0.15, 0.4), wallMat)
-    w.position.set(Math.cos(a) * 13, 0.95, Math.sin(a) * 13)
-    w.lookAt(0, 0.95, 0)
-    w.castShadow = w.receiveShadow = true
-    scene.add(w)
-  }
-  const trunkMat = new THREE.MeshStandardMaterial({ color: '#4a3424', roughness: 1 })
-  const leafMat = new THREE.MeshStandardMaterial({ color: '#56683a', roughness: 1 })
-  const trees = [[-9, -16], [7, -18], [15, -9], [-17, -6], [-4, -22], [18, 3], [-19, 6]]
-  for (const [x, z] of trees) {
-    const t = new THREE.Group()
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 3.2, 8), trunkMat)
-    trunk.position.y = 1.6
-    t.add(trunk)
-    for (let k = 0; k < 3; k++) {
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 8), leafMat)
-      leaf.scale.set(1.4, 0.32, 1.2)
-      leaf.position.set((k - 1) * 1.1, 3.2 + (k % 2) * 0.35, (k % 2) * 0.6)
-      t.add(leaf)
-    }
-    t.position.set(x, 0, z)
-    t.traverse((m) => m.isMesh && (m.castShadow = true))
-    scene.add(t)
-  }
+  // the town beyond the crowd: walls, houses, trees
+  const village = buildVillage(scene)
 
   const m4 = new THREE.Matrix4()
   const q = new THREE.Quaternion()
@@ -198,6 +173,7 @@ export function buildRing(scene) {
   let roar = 0
 
   function update(t, dt, beat) {
+    village.update(t)
     roar = Math.max(0, roar - dt * 0.6)
     if (crowd.visible) spots.forEach((p, i) => {
       const jump = Math.max(0, Math.sin(t * p.sp + p.ph)) * (0.025 + roar * 0.12)
