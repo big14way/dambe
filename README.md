@@ -34,9 +34,9 @@ Dambe is the boxing of the Hausa butchers' guilds of northern Nigeria. Each figh
 | How hard each man is | Node | `npm run balance` (`tools/balance.mjs`) plays 60 bouts against each man at three reaction times, through the game's own rules (`npm run balance -- iron` wears a charm). A "new" player (0.42 s to react) beats Sani 100%, Bala 97%, Audu 47%, Tanko 27%, Garba 10%, Danjuma 0%; a "good" one (0.26 s) beats Danjuma 80%. |
 | The whole game: bodies, falls, crowd, drummers, sound, hints, achievements | Production build (`npm run build`, then `vite preview`) in a desktop browser at 1625×902 | Plays with no console errors; about 59 frames a second measured at that size |
 | The five window sizes the jam loads (1024×640, 1366×768, 1920×1080, 2560×1440, 3440×1440) | Local build | The title, the bars, the hints and the fight stay inside the window at each size (checked by hand on a local page that is not in this repository). On a slow machine the picture gets coarser until frames come quickly enough. |
-| OpenGame packaging and review | opengame.io | `opengame check . --build` with the OpenGame CLI (`npm i -g @opengamehq/cli`): no blockers. Version 1.0 passed OpenGame's automatic review and playtest and is live as a Game Jam #1 entry in Fighting. |
+| OpenGame packaging and review | opengame.io | `opengame check . --build` with the OpenGame CLI (`npm i -g @opengamehq/cli`): no blockers. Versions 1.0 and 1.1 passed OpenGame's automatic review and playtest; 1.1 is live as a Game Jam #1 entry in Fighting. |
 
-Not done: the live version (1.0) is from before the charms, the hit-stop and the Every charm achievement, which are in this repository and not yet deployed. The leaderboard and achievements have not yet been checked on the live page. It is desktop only, with no touch controls. There is no two-player mode.
+Not done: the town behind the crowd (`src/village.js`) is in this repository but not yet in the live version (1.1). The live page lists all ten achievements; earning one there and posting to the leaderboard there have not been checked. It is desktop only, with no touch controls. There is no two-player mode.
 
 ## How it meets the jam rules
 
