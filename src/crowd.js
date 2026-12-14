@@ -1,5 +1,6 @@
-// The people round the ring: MakeHuman bodies in everyday clothes (one mesh and one texture each, so a
-// person costs one draw call), standing in the part of the circle the fighter can see. They idle, talk
+// The people round the ring: MakeHuman bodies in everyday clothes (one mesh and one texture each), with a
+// kaftan's skirt or a printed wrapper made here and skinned to the same bones, so a person costs two draw
+// calls, standing in the part of the circle the fighter can see. They idle, talk
 // with their hands, and jump and dance when a blow lands. Moves from Mixamo and Quaternius are fitted to
 // each body (retarget.js), a few each frame so nothing stalls.
 
@@ -39,6 +40,227 @@ function dressed(base, colour, amount) {
   }
   m.customProgramCacheKey = () => 'crowd-dye'
   return m
+}
+
+// Cloth over the legs, so nobody stands in what reads from the ring as a one-colour bodysuit: the lower half
+// of a kaftan for the men, a printed wrapper (zani) for the women. It is shaped once round each body at rest,
+// weighted to the hips and, toward the hem, the thighs (so it swings when they step and dance), and its top
+// edge takes the weights of the body under it so the seam at the waist stays hidden.
+const ARM = /(Shoulder|Arm|Hand|Thumb|Index|Middle|Ring|Pinky)/
+const smooth = (a, b, x) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+function skirtGeometry(mesh, woman) {
+  const bones = mesh.skeleton.bones
+  const plain = (b) => b.name.replace(/^mixamorig:?/, '')
+  const idx = (n) => bones.findIndex((b) => plain(b) === n)
+  const HIPS = idx('Hips')
+  const LEFT = idx('LeftUpLeg')
+  const RIGHT = idx('RightUpLeg')
+  if (HIPS < 0 || LEFT < 0 || RIGHT < 0) return null
+  const geo = mesh.geometry
+  const P = geo.attributes.position
+  const SI = geo.attributes.skinIndex
+  const SW = geo.attributes.skinWeight
+  const at = (k) => new THREE.Vector3().setFromMatrixPosition(mesh.skeleton.boneInverses[k].clone().invert()).applyMatrix4(mesh.bindMatrixInverse)
+  // the body without its arms, which hang beside the hips
+  const body = []
+  let H = 0
+  for (let i = 0; i < P.count; i++) {
+    H = Math.max(H, P.getY(i))
+    let top = 0
+    let most = -1
+    for (let k = 0; k < 4; k++) {
+      const w = SW.getComponent(i, k)
+      if (w > most) (most = w), (top = SI.getComponent(i, k))
+    }
+    if (!ARM.test(plain(bones[top]))) body.push(i)
+  }
+  const hip = at(HIPS).y
+  const yTop = hip + 0.075 * H
+  const yHem = woman ? 0.045 * H : 0.17 * H
+  const S = 48
+  const K = 17
+  // the top edge turns out at once, like a band tied at the waist, then the cloth falls to the hem
+  const ys = [yTop, yTop - 0.005 * H, ...Array.from({ length: K - 2 }, (_, k) => yTop - 0.03 * H - (yTop - 0.03 * H - yHem) * Math.pow(k / (K - 3), 1.3))]
+  // the body's outline in each ring, by angle round one centre (taken at the hips)
+  const band = (top, bottom) => body.filter((i) => P.getY(i) <= top && P.getY(i) >= bottom)
+  const atHip = band(hip + 0.02, hip - 0.02)
+  let lo = Infinity
+  let hi = -Infinity
+  for (const i of atHip) (lo = Math.min(lo, P.getZ(i))), (hi = Math.max(hi, P.getZ(i)))
+  const cz = (lo + hi) / 2
+  // each ring covers the body from the ring above it to the ring below, so nothing between them shows through
+  const outline = (k) => {
+    const r = new Array(S).fill(0)
+    for (const i of band(k ? ys[k - 1] : ys[0] + 0.01, ys[Math.min(K - 1, k + 1)])) {
+      const x = P.getX(i)
+      const z = P.getZ(i) - cz
+      const s = Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * S) % S
+      r[s] = Math.max(r[s], Math.hypot(x, z))
+    }
+    // fill any empty slice from its neighbours, then soften
+    for (let pass = 0; pass < S && r.some((v) => !v); pass++)
+      for (let s = 0; s < S; s++) if (!r[s]) r[s] = Math.max(r[(s + S - 1) % S], r[(s + 1) % S])
+    for (let pass = 0; pass < 2; pass++) {
+      const c = r.slice()
+      for (let s = 0; s < S; s++) r[s] = (c[(s + S - 1) % S] + c[s] * 2 + c[(s + 1) % S]) / 4
+    }
+    return r
+  }
+  // only the waist takes the body's own weights, so only the body near the waist is searched
+  const waist = body.filter((i) => P.getY(i) < yTop + 0.05 && P.getY(i) > yTop - 0.25 * (yTop - yHem) - 0.05)
+  const flare = woman ? 0.02 : 0.075
+  const fold = woman ? 0.018 : 0.05
+  const env = []
+  const pos = []
+  const uv = []
+  const idxs = []
+  const wts = []
+  const jnt = []
+  const v = new THREE.Vector3()
+  for (let k = 0; k < K; k++) {
+    const y = ys[k]
+    const t = (yTop - y) / (yTop - yHem)
+    const r = outline(k)
+    for (let s = 0; s < S; s++) {
+      const clear = k === 0 ? 0 : 0.008 + 0.012 * Math.min(1, t * 3)
+      env[k] = env[k] ?? []
+      env[k][s] = Math.max(r[s] + clear, k ? env[k - 1][s] : 0)
+    }
+    const below = Math.max(0, (hip - y) / (hip - yHem))
+    for (let s = 0; s <= S; s++) {
+      const th = -Math.PI + (s / S) * Math.PI * 2
+      let rad = k === 0 ? r[s % S] * 0.97 : env[k][s % S] + flare * below
+      rad *= 1 + fold * t * t * Math.sin(th * 9 + 1.3) // folds open toward the hem
+      v.set(Math.cos(th) * rad, y, cz + Math.sin(th) * rad)
+      pos.push(v.x, v.y, v.z)
+      uv.push((s / S) * (woman ? 5 : 4), (yTop - y) / (woman ? 0.3 : 0.42))
+      // weights: the hips, then the thighs toward the hem; the top rings take the body's own
+      const map = new Map()
+      const add = (j, w) => w > 0 && map.set(j, (map.get(j) ?? 0) + w)
+      const own = smooth(0, 0.25, t)
+      const leg = 0.55 * smooth(0.12, 1, t)
+      const left = smooth(-0.35, 0.35, Math.cos(th))
+      add(HIPS, (1 - leg) * own)
+      add(LEFT, leg * left * own)
+      add(RIGHT, leg * (1 - left) * own)
+      if (own < 1) {
+        let near = -1
+        let d = Infinity
+        for (const i of waist) {
+          const e = (P.getX(i) - v.x) ** 2 + (P.getY(i) - v.y) ** 2 + (P.getZ(i) - v.z) ** 2
+          if (e < d) (d = e), (near = i)
+        }
+        for (let c = 0; c < 4; c++) add(SI.getComponent(near, c), SW.getComponent(near, c) * (1 - own))
+      }
+      const four = [...map].sort((p, q) => q[1] - p[1]).slice(0, 4)
+      const sum = four.reduce((a, e) => a + e[1], 0)
+      for (let c = 0; c < 4; c++) {
+        jnt.push(four[c]?.[0] ?? 0)
+        wts.push(four[c] ? four[c][1] / sum : 0)
+      }
+    }
+  }
+  for (let k = 0; k < K - 1; k++)
+    for (let s = 0; s < S; s++) {
+      const a = k * (S + 1) + s
+      const b = a + S + 1
+      idxs.push(a, b, a + 1, a + 1, b, b + 1)
+    }
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(jnt, 4))
+  g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(wts, 4))
+  g.setIndex(idxs)
+  g.computeVertexNormals()
+  return g
+}
+
+// plain cotton for the kaftans, dyed by the material's colour: a fine weave and a few soft streaks
+let weave = null
+function weaveTexture() {
+  if (weave) return weave
+  const c = document.createElement('canvas')
+  c.width = c.height = 128
+  const x = c.getContext('2d')
+  x.fillStyle = '#ffffff'
+  x.fillRect(0, 0, 128, 128)
+  let s = 11
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647
+  for (let i = 0; i < 128; i += 2) {
+    x.fillStyle = `rgba(0,0,0,${0.03 + r() * 0.03})`
+    x.fillRect(i, 0, 1, 128)
+    x.fillRect(0, i, 128, 1)
+  }
+  for (let i = 0; i < 6; i++) {
+    x.fillStyle = `rgba(0,0,0,${0.04 + r() * 0.05})`
+    x.fillRect(r() * 128, 0, 3 + r() * 8, 128)
+  }
+  weave = new THREE.CanvasTexture(c)
+  weave.wrapS = weave.wrapT = THREE.RepeatWrapping
+  weave.colorSpace = THREE.SRGBColorSpace
+  return weave
+}
+
+// wax-print wrappers: a ground, a large motif and small dots, in four colourings
+const PRINTS = [
+  ['#1f4fa8', '#f0c419', '#f4efe4'],
+  ['#a82a24', '#1a1a1a', '#f0c419'],
+  ['#2f8a44', '#e05a8a', '#f4efe4'],
+  ['#6a2a7a', '#d8901c', '#2a9ab0'],
+]
+const prints = []
+function printTexture(n) {
+  if (prints[n]) return prints[n]
+  const [ground, big, small] = PRINTS[n]
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const x = c.getContext('2d')
+  x.fillStyle = ground
+  x.fillRect(0, 0, 256, 256)
+  x.fillStyle = big
+  x.strokeStyle = big
+  x.lineWidth = 9
+  for (const [cx, cy] of [[64, 64], [192, 192], [192, -64], [-64, 192], [192, 64 + 256], [320, 192]]) {
+    if (n % 2) {
+      // a diamond with a ring inside
+      x.beginPath()
+      x.moveTo(cx, cy - 54)
+      x.lineTo(cx + 54, cy)
+      x.lineTo(cx, cy + 54)
+      x.lineTo(cx - 54, cy)
+      x.closePath()
+      x.fill()
+      x.beginPath()
+      x.arc(cx, cy, 20, 0, Math.PI * 2)
+      x.strokeStyle = small
+      x.stroke()
+    } else {
+      // rings within rings
+      for (const rad of [50, 30]) {
+        x.beginPath()
+        x.arc(cx, cy, rad, 0, Math.PI * 2)
+        x.stroke()
+      }
+      x.beginPath()
+      x.arc(cx, cy, 10, 0, Math.PI * 2)
+      x.fill()
+    }
+  }
+  x.fillStyle = small
+  for (const [cx, cy] of [[192, 64], [64, 192], [128, 128], [0, 0], [256, 0], [0, 256], [256, 256]]) {
+    x.beginPath()
+    x.arc(cx, cy, 7, 0, Math.PI * 2)
+    x.fill()
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.colorSpace = THREE.SRGBColorSpace
+  prints[n] = t
+  return t
 }
 
 // the talking drum's lacing: leather thongs run lengthwise from head to head, close together, over dark wood
@@ -150,6 +372,7 @@ export function buildCrowd(scene, RING, cones) {
     }
   }
 
+  const skirts = new Map() // one shape per body
   const fitted = new Map()
   const looks = new Map() // each body's own material, by mesh name (clones copy userData as JSON)
   // The soldier's idle stands with the knees bent like a man about to run. People watching stand easier:
@@ -225,6 +448,7 @@ export function buildCrowd(scene, RING, cones) {
       o.receiveShadow = true
       o.frustumCulled = false
     })
+    clothe(p, model)
     const g = new THREE.Group()
     g.add(model)
     g.position.set(Math.cos(p.a) * p.rad, 0, Math.sin(p.a) * p.rad)
@@ -252,6 +476,26 @@ export function buildCrowd(scene, RING, cones) {
     loud.setEffectiveWeight(0)
     mixer.timeScale = 0.9 + (p.ph % 1) * 0.25
     people.push({ ...p, g, mixer, calm, loud, w: 0, drum, bone })
+  }
+
+  function clothe(p, model) {
+    let mesh = null
+    model.traverse((o) => o.isSkinnedMesh && !mesh && (mesh = o))
+    if (!mesh) return
+    const woman = p.body[0] === 'f'
+    if (!skirts.has(p.body)) skirts.set(p.body, skirtGeometry(mesh, woman))
+    const geo = skirts.get(p.body)
+    if (!geo) return
+    const pick = Math.floor((p.ph * 5.17) % PRINTS.length)
+    const mat = woman
+      ? new THREE.MeshStandardMaterial({ map: printTexture(pick), color: new THREE.Color(0.82, 0.8, 0.78), roughness: 0.88, side: THREE.DoubleSide })
+      : new THREE.MeshStandardMaterial({ map: weaveTexture(), color: new THREE.Color(p.shirt).multiplyScalar(0.92), roughness: 0.92, side: THREE.DoubleSide })
+    const cloth = new THREE.SkinnedMesh(geo, mat)
+    cloth.bind(mesh.skeleton, mesh.bindMatrix)
+    cloth.castShadow = p.row < 2
+    cloth.receiveShadow = true
+    cloth.frustumCulled = false
+    mesh.parent.add(cloth)
   }
 
   // where the crown of each body's head is and how wide the head is just below it, in the head bone's own
