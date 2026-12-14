@@ -544,7 +544,7 @@ export function makeArms(A, camera) {
   // shoulders a little below and behind the eyes
   holder.updateMatrixWorld(true)
   const shY = (at(B.LeftArm).y + at(B.RightArm).y) / 2 - camera.getWorldPosition(V()).y
-  holder.position.set(0, -shY - 0.25, -0.08) // a view model: the shoulders sit forward of the eyes, where no one sees them
+  holder.position.set(0, -shY - 0.25, -0.14) // a view model: the shoulders sit forward of the eyes, where no one sees them, so the elbows stay bent
   holder.updateMatrixWorld(true)
 
   // the striking arm bound in cord, the hand wrapped into a ball
