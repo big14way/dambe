@@ -159,13 +159,39 @@ const LOOK = {
 let A = null // the loaded bodies
 let them = null
 let glint = null
+// the loaded bodies and skins serve every fighter; what was made for one man goes with him
+let shared = null
+function letGo(f) {
+  if (!shared) {
+    shared = new Set(Object.values(A.skins))
+    for (const s of Object.values(A.models))
+      s.traverse((o) => {
+        if (o.geometry) shared.add(o.geometry)
+        for (const m of [o.material ?? []].flat()) shared.add(m)
+      })
+  }
+  f.group.traverse((o) => {
+    o.skeleton?.dispose() // his own copy of the bones, with the texture that carries them
+    if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose()
+    for (const m of [o.material ?? []].flat()) {
+      if (shared.has(m)) continue
+      for (const v of Object.values(m)) if (v?.isTexture && !shared.has(v)) v.dispose()
+      m.dispose()
+    }
+  })
+}
 function meet(i) {
   index = i
   const m = LADDER[i]
   $('their-name').textContent = `${m.name}, ${m.note}`
   if (!A) return
-  if (them) scene.remove(them.group)
+  if (them && them.look === m.name && !them.fought) return // he is already here, fresh
+  if (them) {
+    scene.remove(them.group)
+    letGo(them)
+  }
   them = makeFighter({ ...LOOK[m.name], cloth: m.cloth }, A)
+  them.look = m.name
   scene.add(them.group)
   // his bound fist catches the light as he draws it back: the warning a watching fighter reads
   glint = them.fist.material.clone()
@@ -284,6 +310,7 @@ function begin() {
   started = true
   $('title').classList.add('gone')
   meet(index)
+  if (them) them.fought = true
   bout = newBout(STYLES[LADDER[index].style], (Math.random() * 1e9) | 0, worn())
   $('worn').textContent = worn() ? `Wearing the ${CHARMS[worn()].name}` : ''
   feats = featWatcher()
@@ -401,6 +428,7 @@ function react(e) {
     setTimeout(() => {
       started = false
       if (won && index < LADDER.length - 1) index++
+      meet(index) // the next man, or the same one on his feet again
       showTitle(won ? (m === LADDER.at(-1) ? 'You are the champion of the ground.' : `You beat ${m.name}.`) : `${m.name} put you down. Go again.`)
     }, 2800)
   }
@@ -421,7 +449,7 @@ function showTitle(line) {
       if (i <= save.reached) {
         li.tabIndex = 0
         li.onclick = () => {
-          index = i
+          meet(i) // he steps up behind the title
           showTitle(line)
         }
       } else li.classList.add('locked')
